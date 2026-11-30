@@ -1789,13 +1789,18 @@ async function fetchAssetTransactionsFromCloud() {
     function populatePinLocationsDropdown() {
       const pinSelect = document.getElementById('txPinLocation');
       if (!pinSelect) return;
-      
-      const assetPins = window.pins.filter(p => p.pin_type === 'asset');
+
+      const sortedOptions = (window.pins || [])
+        .filter(p => p.pin_type === 'asset')
+        .map(p => {
+          const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資';
+          return `${p.title} (${mapName})`;
+        })
+        .sort((a, b) => compareSpaceLocation(a, b));
+
       let optionsHtml = '<option value="">請選擇器材所在位置</option>';
-      
-      assetPins.forEach(p => {
-        const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資';
-        optionsHtml += `<option value="${p.title} (${mapName})">${p.title} (${mapName})</option>`;
+      sortedOptions.forEach(label => {
+        optionsHtml += `<option value="${label}">${label}</option>`;
       });
       pinSelect.innerHTML = optionsHtml;
     }
@@ -2334,6 +2339,22 @@ return {
 }
 
 
+function compareSpaceLocation(locA, locB) {
+      const aa = parseSpaceCode(locA || '');
+      const bb = parseSpaceCode(locB || '');
+
+      if (aa.floorOrder !== bb.floorOrder) {
+        return aa.floorOrder - bb.floorOrder;
+      }
+      if (aa.zoneOrder !== bb.zoneOrder) {
+        return aa.zoneOrder - bb.zoneOrder;
+      }
+      if (aa.funcOrder !== bb.funcOrder) {
+        return aa.funcOrder - bb.funcOrder;
+      }
+      return aa.suffix.localeCompare(bb.suffix, 'zh-Hant', { numeric: true });
+    }
+
 
     function renderAssetPinsPreview() {
       const container = document.getElementById('assetPinsPreviewGrid');
@@ -2430,31 +2451,9 @@ return {
       });
 
       let cards = Object.values(pinCardMap);
-      cards.sort((a,b)=>{
+      cards.sort((a, b) => compareSpaceLocation(a.pin_location, b.pin_location));
 
-  const aa = parseSpaceCode(a.pin_location);
-  const bb = parseSpaceCode(b.pin_location);
-
-  if(aa.floorOrder !== bb.floorOrder){
-    return aa.floorOrder - bb.floorOrder;
-  }
-
-  if(aa.zoneOrder !== bb.zoneOrder){
-    return aa.zoneOrder - bb.zoneOrder;
-  }
-
-  if(aa.funcOrder !== bb.funcOrder){
-  return aa.funcOrder - bb.funcOrder;
-}
-
-return aa.suffix.localeCompare(
-  bb.suffix,
-  'zh-Hant',
-  { numeric:true }
-);
-
-});
-     
+      
       if (filterKeyword) {
         cards = cards.filter(card => {
           const locMatch = card.pin_location.toLowerCase().includes(filterKeyword);
