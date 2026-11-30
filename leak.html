@@ -479,8 +479,7 @@
           <div class="relative flex-1 sm:w-72">
             <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
             <input type="text" id="searchKeyword" oninput="renderListViewTable()" placeholder="搜尋發現位置、區域或備註..." class="bg-slate-700 text-white text-xs sm:text-sm rounded-lg pl-9 pr-3.5 py-2.5 border border-slate-600 w-full focus:outline-none focus:border-amber-500 min-h-[44px]">
-          </div>
-          ${Array.isArray(p.images) && p.images.length > 0 ? `
+        </div>          
   <div class="flex items-center gap-1.5 mt-2 flex-wrap">
     ${p.images.map((src, imgIdx) => `
       <img src="${src}" onclick="openPinPhotoLightbox('${p.id}', ${imgIdx})" title="點擊放大照片" class="w-10 h-10 rounded object-cover border border-slate-600 cursor-pointer hover:border-amber-400 transition">
@@ -1012,7 +1011,13 @@ function getUpperFloors(mapId) {
       || '-'
   }
 </div>
-             
+${Array.isArray(p.images) && p.images.length > 0 ? `
+  <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+    ${p.images.map((src, imgIdx) => `
+      <img src="${src}" onclick="openPinPhotoLightbox('${p.id}', ${imgIdx})" title="點擊放大照片" class="w-10 h-10 rounded object-cover border border-slate-600 cursor-pointer hover:border-amber-400 transition">
+    `).join('')}
+  </div>
+` : ''}             
             </td>
             <td class="py-3.5 px-4 text-slate-300">${p.department || '未指定'}</td>
             <td class="py-3.5 px-4 text-slate-300">${p.damage_date || '-'}</td>
