@@ -1903,6 +1903,9 @@ if (!pin_location) {
   );
 }
       const asset_name = document.getElementById('txAssetName').value.trim();
+      if (getPinRetentionState(activity_name, pin_location)) {
+  return showToast('此點位已勾選留用下一檔，凍結品項與數量調整，請先取消留用', 'error');
+}
       const transaction_type = window.currentAssetStage || 'check_in';
       const rawInputQty = parseInt(document.getElementById('txQty').value || '0');
       let change_qty = rawInputQty;
@@ -2065,6 +2068,81 @@ window.togglePinRetention = async function(activityName, pinLocation, checked) {
           updatedTxs.push(tx);
         }
       });
+     
+      if (checked && idx >= 0 && idx < headers.length - 1) {
+  const nextActName = headers[idx + 1].activity;
+  const pinObj = (window.pins || []).find(p => {
+    const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資';
+    const fullTitle = `${p.title} (${mapName})`;
+    return fullTitle === pinLocation || p.title === pinLocation;
+  });
+
+  const pinAssetMap = {};
+  if (pinObj && Array.isArray(pinObj.asset_list)) {
+    pinObj.asset_list.forEach(a => {
+      if (a.name) pinAssetMap[a.name] = Math.max(0, parseInt(a.qty || 0));
+    });
+  }
+
+  const stageTxs = (window.assetTransactions || []).filter(tx =>
+    tx && (tx.activity_name || '') === (activityName || '') && (tx.pin_location || '未指定位置') === pinLocation
+  );
+
+  const assetNames = new Set([
+    ...Object.keys(pinAssetMap),
+    ...stageTxs.map(tx => tx.asset_name).filter(Boolean)
+  ]);
+
+  assetNames.forEach(assetName => {
+    const checkInTx = stageTxs.find(tx => tx.transaction_type === 'check_in' && tx.asset_name === assetName);
+    const lockedQty = checkInTx
+      ? Math.max(0, parseInt(checkInTx.initial_check_in_qty ?? checkInTx.change_qty ?? 0))
+      : (pinAssetMap[assetName] ?? 0);
+
+    const existingNextTxIdx = (window.assetTransactions || []).findIndex(tx =>
+      tx && tx.activity_name === nextActName &&
+      (tx.pin_location || '未指定位置') === pinLocation &&
+      tx.asset_name === assetName &&
+      tx.transaction_type === 'check_in'
+    );
+
+    const prevOrigin = (checkInTx && checkInTx.origin_activity) || activityName;
+    const prevChain = (checkInTx && checkInTx.path_history) || activityName;
+    const nextChain = prevChain.includes(nextActName) ? prevChain : `${prevChain} ➔ ${nextActName}`;
+
+    const nextTxObj = existingNextTxIdx >= 0
+      ? {
+          ...window.assetTransactions[existingNextTxIdx],
+          change_qty: lockedQty,
+          initial_check_in_qty: lockedQty,
+          is_carried_over: true,
+          origin_activity: prevOrigin,
+          path_history: nextChain
+        }
+      : {
+          id: crypto.randomUUID(),
+          activity_name: nextActName,
+          pin_location: pinLocation,
+          asset_name: assetName,
+          transaction_type: 'check_in',
+          change_qty: lockedQty,
+          initial_check_in_qty: lockedQty,
+          is_carried_over: true,
+          origin_activity: prevOrigin,
+          path_history: nextChain,
+          created_at: new Date().toISOString()
+        };
+
+    if (existingNextTxIdx >= 0) {
+      window.assetTransactions[existingNextTxIdx] = nextTxObj;
+    } else {
+      window.assetTransactions.unshift(nextTxObj);
+    }
+    updatedTxs.push(nextTxObj);
+  });
+}
+
+
       localStorage.setItem('dome_asset_tx_cache', JSON.stringify(window.assetTransactions));
 
       // ☁️ 同步寫入 Supabase 雲端，確保跨裝置狀態一致
@@ -2126,7 +2204,10 @@ function renderAssetInventoryUI() {
           });
 
           // 只保留「實際點退與點交有落差（淨數量不等於 0）」的點位內品項；無調整或相等（差額為 0）不視為異常
-          const changedItems = Object.values(changedMap).filter(item => item.netQty !== 0);
+          const changedItems = Object.values(changedMap).filter(item => {
+  if (getPinRetentionState(selectedActivity, item.pin_location)) return false;
+  return item.netQty !== 0;
+});
 
           if (changedItems.length === 0) {
             changedSection.classList.add('hidden');
@@ -2160,23 +2241,31 @@ function renderAssetInventoryUI() {
 
 
 window.quickSelectPinForAssetTx = function(pinLocation, firstAssetName = '') {
-      const pinSelect = document.getElementById('txPinLocation');
-      if (pinSelect) {
-        pinSelect.value = pinLocation;
-        updateTxAssetDropdownOptions();
-      }
-      if (firstAssetName) {
-        const assetSelect = document.getElementById('txAssetNameSelect');
-        if (assetSelect) assetSelect.value = firstAssetName;
-        onTxAssetSelectChange(firstAssetName);
-      }
-      const qtyInput = document.getElementById('txQty');
-      if (qtyInput) {
-        qtyInput.focus();
-        qtyInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      showToast(`已帶入點位：${pinLocation}`, 'info');
-    };
+  const selectedActivity = document.getElementById('assetManagerActivitySelect')?.value || '';
+  if (selectedActivity && getPinRetentionState(selectedActivity, pinLocation)) {
+    return showToast('此點位已勾選留用下一檔，凍結品項與數量調整', 'error');
+  }
+
+  const pinSelect = document.getElementById('txPinLocation');
+  if (pinSelect) {
+    pinSelect.value = pinLocation;
+    updateTxAssetDropdownOptions();
+  }
+  if (firstAssetName) {
+    const assetSelect = document.getElementById('txAssetNameSelect');
+    if (assetSelect) assetSelect.value = firstAssetName;
+    onTxAssetSelectChange(firstAssetName);
+  }
+  const qtyInput = document.getElementById('txQty');
+  if (qtyInput) {
+    qtyInput.focus();
+    qtyInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  showToast(`已帶入點位：${pinLocation}`, 'info');
+};
+
+
+
 
     function parseSpaceCode(locationText) {
 
@@ -2386,64 +2475,73 @@ return aa.suffix.localeCompare(
         const firstAssetName = itemEntries.length > 0 ? itemEntries[0].name : '';
 
         const itemsTableHtml = itemEntries.length > 0
-          ? `<div class="mt-2 bg-slate-900/80 rounded-lg border border-slate-700/80 overflow-hidden">
-               <table class="w-full text-left text-[11px]">
-                 <thead class="bg-slate-800/90 text-slate-400 border-b border-slate-700/80">
-                   <tr>
-                     <th class="py-1 px-2.5 font-semibold">器材品項</th>
-                     <th class="py-1 px-2 text-right font-semibold text-emerald-400">點交數</th>
-                     <th class="py-1 px-2.5 text-right font-semibold text-amber-400">目前在庫</th>
-                   </tr>
-                 </thead>
-                 <tbody class="divide-y divide-slate-800">
-                   ${itemEntries.map(i => {
-                     const bal = Math.max(0, i.balance);
-                     const hasDiff = bal !== i.checkInQty;
-                     return `
-                       <tr class="hover:bg-slate-800/40 cursor-pointer" onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\'")}', '${i.name.replace(/'/g, "\'")}')">
-                         <td class="py-1.5 px-2.5 font-bold text-slate-100">${i.name}</td>
-                         <td class="py-1.5 px-2 text-right font-mono text-emerald-400">${i.checkInQty}</td>
-                         <td class="py-1.5 px-2.5 text-right font-mono font-bold ${hasDiff ? 'text-rose-400 underline' : 'text-amber-400'}">${bal}</td>
-                       </tr>
-                     `;
-                   }).join('')}
-                 </tbody>
-               </table>
-             </div>`
-          : `<div class="mt-2 text-[11px] text-slate-500 bg-slate-900/50 rounded-lg px-2.5 py-2">尚未配置品項</div>`;
+  ? `<div class="mt-2 bg-slate-900/80 rounded-lg border border-slate-700/80 overflow-hidden">
+       <table class="w-full text-left text-[11px]">
+         <thead class="bg-slate-800/90 text-slate-400 border-b border-slate-700/80">
+           <tr>
+             <th class="py-1 px-2.5 font-semibold">器材品項</th>
+             <th class="py-1 px-2 text-right font-semibold text-emerald-400">點交數</th>
+             <th class="py-1 px-2.5 text-right font-semibold text-amber-400">目前在庫</th>
+           </tr>
+         </thead>
+         <tbody class="divide-y divide-slate-800">
+           ${itemEntries.map(i => {
+             const bal = Math.max(0, i.balance);
+             const hasDiff = bal !== i.checkInQty;
+             const rowClickAttr = isRetained
+               ? ''
+               : `onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\\'")}', '${i.name.replace(/'/g, "\\'")}')"`;
+             return `
+               <tr class="${isRetained ? 'opacity-70 cursor-not-allowed' : 'hover:bg-slate-800/40 cursor-pointer'}" ${rowClickAttr}>
+                 <td class="py-1.5 px-2.5 font-bold text-slate-100">${i.name}</td>
+                 <td class="py-1.5 px-2 text-right font-mono text-emerald-400">${i.checkInQty}</td>
+                 <td class="py-1.5 px-2.5 text-right font-mono font-bold ${hasDiff ? 'text-rose-400 underline' : 'text-amber-400'}">${bal}</td>
+               </tr>
+             `;
+           }).join('')}
+         </tbody>
+       </table>
+     </div>`
+  : `<div class="mt-2 text-[11px] text-slate-500 bg-slate-900/50 rounded-lg px-2.5 py-2">尚未配置品項</div>`;
 
-        const retainControlHtml = isCheckOutStage
-          ? `<label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 cursor-pointer select-none">
-               <input type="checkbox" ${isRetained ? 'checked' : ''} onchange="togglePinRetention('${selectedActivity.replace(/'/g, "\'")}', '${card.pin_location.replace(/'/g, "\'")}', this.checked)" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
-               <span>留用下一檔（${nextActivityName}）</span>
-             </label>`
-          : `<span class="text-[11px] ${isRetained ? 'text-purple-300 font-bold' : 'text-slate-400'}">
-               ${isRetained ? `🔒 前檔已勾選留用至 ${nextActivityName}` : '🔒 點交階段鎖定留用勾選'}
-             </span>`;
+const retainControlHtml = isCheckOutStage
+  ? `<label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 cursor-pointer select-none">
+       <input type="checkbox" ${isRetained ? 'checked' : ''} onchange="togglePinRetention('${selectedActivity.replace(/'/g, "\\'")}', '${card.pin_location.replace(/'/g, "\\'")}', this.checked)" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+       <span>留用下一檔（${nextActivityName}）</span>
+     </label>`
+  : `<span class="text-[11px] ${isRetained ? 'text-purple-300 font-bold' : 'text-slate-400'}">
+       ${isRetained ? `🔒 前檔已勾選留用至 ${nextActivityName}` : '🔒 點交階段鎖定留用勾選'}
+     </span>`;
 
-        return `
-          <div class="bg-slate-800/85 border ${isRetained ? 'border-purple-500/50' : 'border-slate-700'} rounded-xl p-3 flex flex-col justify-between gap-2.5 shadow-sm">
-            <div>
-              <div class="flex items-start gap-2.5">
-                ${hasThumb
-                  ? `<img src="${card.images[0]}" class="w-12 h-12 object-cover rounded-lg border border-slate-600 shrink-0">`
-                  : `<div class="w-12 h-12 bg-slate-900 rounded-lg border border-slate-700 flex items-center justify-center text-[10px] text-slate-500 shrink-0">無照片</div>`
-                }
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold text-indigo-300 text-xs leading-snug break-words">${card.pin_location}</div>
-                  <div class="text-[10px] text-slate-400 mt-0.5">點擊下方品項列可快速帶入上方數量調整</div>
-                </div>
-              </div>
-              ${itemsTableHtml}
-            </div>
-            <div class="pt-2 border-t border-slate-700/80 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">${retainControlHtml}</div>
-              <button type="button" onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\'")}', '${firstAssetName.replace(/'/g, "\'")}')" class="px-2.5 py-1 bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-500/40 rounded-lg text-[11px] font-bold transition shrink-0">
-                <i class="fa-solid fa-pen-to-square mr-1"></i>調整
-              </button>
-            </div>
-          </div>
-        `;
+const adjustBtnHtml = isRetained
+  ? `<button type="button" disabled class="px-2.5 py-1 bg-slate-700/60 text-slate-500 border border-slate-600/50 rounded-lg text-[11px] font-bold cursor-not-allowed shrink-0" title="已勾選留用，凍結調整">
+       <i class="fa-solid fa-lock mr-1"></i>已鎖定
+     </button>`
+  : `<button type="button" onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\\'")}', '${firstAssetName.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-500/40 rounded-lg text-[11px] font-bold transition shrink-0">
+       <i class="fa-solid fa-pen-to-square mr-1"></i>調整
+     </button>`;
+
+return `
+  <div class="bg-slate-800/85 border ${isRetained ? 'border-purple-500/50' : 'border-slate-700'} rounded-xl p-3 flex flex-col justify-between gap-2.5 shadow-sm">
+    <div>
+      <div class="flex items-start gap-2.5">
+        ${hasThumb
+          ? `<img src="${card.images[0]}" class="w-12 h-12 object-cover rounded-lg border border-slate-600 shrink-0">`
+          : `<div class="w-12 h-12 bg-slate-900 rounded-lg border border-slate-700 flex items-center justify-center text-[10px] text-slate-500 shrink-0">無照片</div>`
+        }
+        <div class="min-w-0 flex-1">
+          <div class="font-bold text-indigo-300 text-xs leading-snug break-words">${card.pin_location}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">點擊下方品項列可快速帶入上方數量調整</div>
+        </div>
+      </div>
+      ${itemsTableHtml}
+    </div>
+    <div class="pt-2 border-t border-slate-700/80 flex items-center justify-between gap-2">
+      <div class="min-w-0 flex-1">${retainControlHtml}</div>
+      ${adjustBtnHtml}
+    </div>
+  </div>
+`;
       }).join('');
     }
 
@@ -2732,57 +2830,70 @@ return aa.suffix.localeCompare(
 
 
         const itemsHtml = itemList.map(item => {
-          const latestPinQty = Math.max(0, parseInt(item.latestPinQty || 0));
-          const checkInQty = item.hasCheckInRecord
-            ? Math.max(0, parseInt(item.lockedCheckInQty || 0))
-            : latestPinQty;
-          const diffQty = latestPinQty - checkInQty;
-          const diffDisplay = diffQty === 0 ? '0' : (diffQty > 0 ? `+${diffQty}` : `${diffQty}`);
+  const latestPinQty = Math.max(0, parseInt(item.latestPinQty || 0));
+  const checkInQty = item.hasCheckInRecord
+    ? Math.max(0, parseInt(item.lockedCheckInQty || 0))
+    : latestPinQty;
 
-          return `
-            <div class="flex items-center justify-between py-1 border-b border-gray-300 last:border-b-0 text-[11px]">
-              <span class="font-bold text-black">${item.asset_name}</span>
-              <span class="font-mono whitespace-nowrap ml-2">
-                點交:<strong class="text-emerald-700">${checkInQty}</strong> ｜ 
-                點退:<strong class="text-blue-700">${latestPinQty}</strong> ｜ 
-                差異:<strong class="${diffQty === 0 ? 'text-gray-700' : (diffQty > 0 ? 'text-emerald-700' : 'text-rose-700')} text-xs underline">${diffDisplay}</strong>
-              </span>
-            </div>
-          `;
-        }).join('');
+  if (isRetainedAtPin) {
+    return `
+      <div class="flex items-center justify-start py-1 border-b border-gray-300 last:border-b-0 text-[11px]">
+        <span class="font-bold text-black">${item.asset_name}</span>
+        <span class="font-mono whitespace-nowrap ml-3">
+          點交:<strong class="text-emerald-700">${checkInQty}</strong>
+        </span>
+      </div>
+    `;
+  }
 
-        const prevHeader = currentIndex > 0 ? list[currentIndex - 1] : null;
-        const prevActivityName = prevHeader ? prevHeader.activity : '';
-        const retainedFromPrevByFlag = !!(
-          prevActivityName &&
-          window.pinRetentionMap &&
-          window.pinRetentionMap[prevActivityName] &&
-          window.pinRetentionMap[prevActivityName][group.pin_location]
-        );
+  const diffQty = latestPinQty - checkInQty;
+  const diffDisplay = diffQty === 0 ? '0' : (diffQty > 0 ? `+${diffQty}` : `${diffQty}`);
 
-        const carryOverTx = (window.assetTransactions || []).find(tx => {
-          if (!tx || (tx.pin_location || '未指定位置') !== group.pin_location) return false;
-          const belongsToCurrent = tx.activity_name === selectedActivity;
-          const hasCarryFlag = !!tx.is_carried_over;
-          const hasPrevOrigin = !!(tx.origin_activity && tx.origin_activity !== selectedActivity);
-          const hasPrevPath = !!(tx.path_history && tx.path_history !== selectedActivity && tx.path_history.includes(selectedActivity));
-          return (belongsToCurrent && (hasCarryFlag || hasPrevOrigin || hasPrevPath)) ||
-                 (prevActivityName && tx.activity_name === prevActivityName && hasCarryFlag);
-        });
+  return `
+    <div class="flex items-center justify-between py-1 border-b border-gray-300 last:border-b-0 text-[11px]">
+      <span class="font-bold text-black">${item.asset_name}</span>
+      <span class="font-mono whitespace-nowrap ml-2">
+        點交:<strong class="text-emerald-700">${checkInQty}</strong> ｜ 
+        點退:<strong class="text-blue-700">${latestPinQty}</strong> ｜ 
+        差異:<strong class="${diffQty === 0 ? 'text-gray-700' : (diffQty > 0 ? 'text-emerald-700' : 'text-rose-700')} text-xs underline">${diffDisplay}</strong>
+      </span>
+    </div>
+  `;
+}).join('');
 
-        const hasIncomingCarryOver = retainedFromPrevByFlag || !!carryOverTx;
-        const hasOutgoingCarryOver = !!isRetainedAtPin;
+const prevHeader = currentIndex > 0 ? list[currentIndex - 1] : null;
+const prevActivityName = prevHeader ? prevHeader.activity : '';
+const retainedFromPrevByFlag = !!(
+  prevActivityName &&
+  window.pinRetentionMap &&
+  window.pinRetentionMap[prevActivityName] &&
+  window.pinRetentionMap[prevActivityName][group.pin_location]
+);
 
-        const statusBlocks = [];
-        if (hasIncomingCarryOver) {
-          const fromAct = (carryOverTx && carryOverTx.origin_activity) || prevActivityName || '前一檔或更早檔期';
-          statusBlocks.push(`<div>📥 前一檔或更早之前的檔期留給到目前這一檔（來源：<strong>${fromAct}</strong>）</div>`);
-        }
-        if (hasOutgoingCarryOver) {
-          statusBlocks.push(`<div>🔄 這一檔不點退，留用給下一檔（轉移至：<strong>${nextActivityName}</strong>）</div>`);
-        }
+const carryOverTx = (window.assetTransactions || []).find(tx => {
+  if (!tx || (tx.pin_location || '未指定位置') !== group.pin_location) return false;
+  const belongsToCurrent = tx.activity_name === selectedActivity;
+  const hasCarryFlag = !!tx.is_carried_over;
+  const hasPrevOrigin = !!(tx.origin_activity && tx.origin_activity !== selectedActivity);
+  const hasPrevPath = !!(tx.path_history && tx.path_history !== selectedActivity && tx.path_history.includes(selectedActivity));
+  return (belongsToCurrent && (hasCarryFlag || hasPrevOrigin || hasPrevPath)) ||
+         (prevActivityName && tx.activity_name === prevActivityName && hasCarryFlag);
+});
 
-        const trackCellHtml = statusBlocks.join('<div class="border-t border-gray-300 my-1"></div>');
+const hasIncomingCarryOver = retainedFromPrevByFlag || !!carryOverTx;
+const hasOutgoingCarryOver = !!isRetainedAtPin;
+
+const statusBlocks = [];
+if (hasIncomingCarryOver) {
+  const fromAct = (carryOverTx && carryOverTx.origin_activity) || prevActivityName || '前一檔或更早檔期';
+  statusBlocks.push(`<div>📥 前一檔或更早之前的檔期留給到目前這一檔（來源：<strong>${fromAct}</strong>）</div>`);
+}
+if (hasOutgoingCarryOver) {
+  statusBlocks.push(`<div>🔄 這一檔不點退，留用給下一檔（轉移至：<strong>${nextActivityName}</strong>）</div>`);
+}
+
+const trackCellHtml = statusBlocks.join('<div class="border-t border-gray-300 my-1"></div>');
+
 
         return `
           <tr class="align-top print-keep-together">
@@ -3410,12 +3521,18 @@ if (imageSize > 1500000) {
 
       pinsToExport = pinsToExport.filter(p => !p.actual_restore_date);
 
-      if (pinsToExport.length === 0) {
-        return showToast('當前檔期與視角下無任何「待復原」損害案件可供列印！', 'info');
+      const shortageRows = typeof getShortageAssetRowsForAppendix24 === 'function'
+        ? getShortageAssetRowsForAppendix24(activeHeader.activity || '')
+        : [];
+
+      if (pinsToExport.length === 0 && shortageRows.length === 0) {
+        return showToast('當前檔期與視角下無任何「待復原」案件或「點退短缺器材」可供列印！', 'info');
       }
+
 
       window.currentExportPins = pinsToExport;
       window.currentExportHeader = activeHeader;
+      window.currentExportShortageAssets = shortageRows;
 
       document.getElementById('modalRptActivity').innerText = activeHeader.activity || pinsToExport[0]?.activity_name || '未指定活動';
       document.getElementById('modalRptUnit').innerText = activeHeader.unit || pinsToExport[0]?.renter_unit || '未指定單位';
@@ -3669,6 +3786,126 @@ function drawDataUrlToCanvas(pad, dataUrl) {
       closeModal('appendix24Modal');
       generateAppendix24Printout(window.currentExportPins, headerData);
     };
+      
+
+    function getShortageAssetRowsForAppendix24(targetActivity = '') {
+      const locationMap = {};
+      const pinTitleToLocKey = {};
+
+      (window.pins || [])
+        .filter(p => p.pin_type === 'asset')
+        .forEach(pin => {
+          const mapName = window.MAPS[pin.map_id || pin.mapId]?.name || '圖資';
+          const locKey = `${pin.title} (${mapName})`;
+          pinTitleToLocKey[pin.title] = locKey;
+          pinTitleToLocKey[locKey] = locKey;
+
+          locationMap[locKey] = {
+            pin_location: locKey,
+            mapName,
+            activity_name: pin.activity_name || targetActivity || '',
+            damage_date: pin.damage_date || '',
+            items: {}
+          };
+
+          (Array.isArray(pin.asset_list) ? pin.asset_list : []).forEach(item => {
+            if (!item || !item.name) return;
+            locationMap[locKey].items[item.name] = {
+              asset_name: item.name,
+              latestPinQty: Math.max(0, parseInt(item.qty || 0)),
+              lockedCheckInQty: null,
+              hasCheckInRecord: false,
+              checkOutDeltaSum: 0,
+              hasCheckOutRecord: false
+            };
+          });
+        });
+
+      (window.assetTransactions || []).forEach(tx => {
+        if (!tx) return;
+        if (targetActivity && tx.activity_name && tx.activity_name !== targetActivity) return;
+
+        const rawLoc = tx.pin_location || '未指定位置';
+        const locKey = pinTitleToLocKey[rawLoc] || rawLoc;
+        const assetName = tx.asset_name || '未命名器材';
+
+        if (!locationMap[locKey]) {
+          locationMap[locKey] = {
+            pin_location: locKey,
+            mapName: '',
+            activity_name: tx.activity_name || targetActivity || '',
+            damage_date: '',
+            items: {}
+          };
+        }
+        if (!locationMap[locKey].items[assetName]) {
+          locationMap[locKey].items[assetName] = {
+            asset_name: assetName,
+            latestPinQty: 0,
+            lockedCheckInQty: null,
+            hasCheckInRecord: false,
+            checkOutDeltaSum: 0,
+            hasCheckOutRecord: false
+          };
+        }
+
+        const entry = locationMap[locKey].items[assetName];
+        if (tx.transaction_type === 'check_in') {
+          const q = parseInt(tx.initial_check_in_qty ?? tx.change_qty ?? 0);
+          entry.lockedCheckInQty = entry.hasCheckInRecord ? (entry.lockedCheckInQty + q) : q;
+          entry.hasCheckInRecord = true;
+        } else if (tx.transaction_type === 'check_out') {
+          entry.checkOutDeltaSum += parseInt(tx.change_qty || 0);
+          entry.hasCheckOutRecord = true;
+        }
+      });
+
+      const mergedShortageRows = [];
+
+      Object.values(locationMap).forEach(locGroup => {
+        // 若該點位勾選留用下一檔，本檔不視為點退短缺
+        if (typeof getPinRetentionState === 'function' && getPinRetentionState(targetActivity, locGroup.pin_location)) {
+          return;
+        }
+
+        const shortageItems = [];
+        Object.values(locGroup.items).forEach(item => {
+          const checkInQty = item.hasCheckInRecord
+            ? Math.max(0, parseInt(item.lockedCheckInQty || 0))
+            : Math.max(0, parseInt(item.latestPinQty || 0));
+
+          const currentQty = item.hasCheckOutRecord
+            ? Math.max(0, parseInt(item.latestPinQty || 0))
+            : checkInQty;
+
+          // 差額 = 目前/點退數量 - 點交數量；僅保留「短缺」（diffQty < 0），若有新增（diffQty > 0）或持平（0）皆不記錄
+          const diffQty = currentQty - checkInQty;
+          if (diffQty < 0) {
+            shortageItems.push({
+              asset_name: item.asset_name,
+              checkInQty,
+              currentQty,
+              shortageQty: Math.abs(diffQty)
+            });
+          }
+        });
+
+        // 同一點位短缺的所有器材合併在同一列
+        if (shortageItems.length > 0) {
+          mergedShortageRows.push({
+            pin_location: locGroup.pin_location,
+            activity_name: locGroup.activity_name || targetActivity || '未指定檔期',
+            damage_date: locGroup.damage_date || '',
+            shortageItems
+          });
+        }
+      });
+
+      return mergedShortageRows;
+    }
+
+
+
 
     function generateAppendix24Printout(pinsList, headerData = {}) {
       const damagePinsOnly = (pinsList || []).filter(p => p.pin_type !== 'asset');
@@ -3707,8 +3944,12 @@ function drawDataUrlToCanvas(pad, dataUrl) {
         imgRptB.classList.add('hidden'); placeholderRptB.classList.remove('hidden');
       }
 
+      const shortageRows = Array.isArray(window.currentExportShortageAssets)
+        ? window.currentExportShortageAssets
+        : [];
+
       const tbody = document.getElementById('rptTableBody');
-      tbody.innerHTML = damagePinsOnly.map((p, i) => {
+      const damageHtmlRows = damagePinsOnly.map((p, i) => {
         const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資區域';
         return `
           <tr class="align-top print-keep-together">
@@ -3744,6 +3985,36 @@ function drawDataUrlToCanvas(pad, dataUrl) {
           </tr>
         `;
       }).join('');
+
+      const shortageHtmlRows = shortageRows.map((row, idx) => {
+        const seqNo = damagePinsOnly.length + idx + 1;
+        const itemsSummaryHtml = row.shortageItems.map(it => `
+          <div class="py-0.5 border-b border-gray-200 last:border-b-0">
+            <strong>${it.asset_name}</strong>：短缺 <strong class="text-red-700">${it.shortageQty}</strong>
+            <span class="text-[10px] text-gray-600">（點交 ${it.checkInQty} / 點退 ${it.currentQty}）</span>
+          </div>
+        `).join('');
+
+        return `
+          <tr class="align-top print-keep-together">
+            <td class="border border-black p-2 text-center font-bold">${seqNo}</td>
+            <td class="border border-black p-2 space-y-1">
+              <div><span class="font-bold text-gray-700">【位置】：</span><span class="font-bold text-black">${row.pin_location}</span></div>
+              <div class="text-[11px] text-gray-600">類型：點退器材短缺</div>
+            </td>
+            <td class="border border-black p-2 space-y-1">
+              <div class="font-bold text-gray-700">點退短缺器材明細：</div>
+              <div class="text-xs">${itemsSummaryHtml}</div>
+            </td>
+            <td class="border border-black p-2 space-y-1 text-[11px]">
+              <div class="font-bold">■ 器材短缺核對／復原處理</div>
+              <div>檔期：${row.activity_name || '未指定'}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.innerHTML = damageHtmlRows + shortageHtmlRows;
 
       const printArea = document.getElementById('appendix24PrintArea');
       printArea.classList.remove('hidden');
