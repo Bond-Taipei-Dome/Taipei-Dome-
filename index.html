@@ -604,7 +604,7 @@
             <input type="text" id="formDepartment" placeholder="例如：主辦方 / 場務科" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-700 text-white min-h-[36px]">
           </div>
           <div>
-            <label class="block text-xs font-semibold mb-1">損害發生日期 (damage_date)</label>
+            <label class="block text-xs font-semibold mb-1">損害發生(發現)日期 (damage_date)</label>
             <input type="date" id="formDamageDate" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-600 text-white min-h-[36px]">
           </div>
         </div>
@@ -924,7 +924,7 @@
         <tr class="bg-gray-200 text-center">
           <th class="border border-black p-1.5 w-10">項次</th>
           <th class="border border-black p-1.5 w-44">損壞位置與照片</th>
-          <th class="border border-black p-1.5">損壞發生日期與說明</th>
+          <th class="border border-black p-1.5">損壞發生(發現)日期與說明</th>
           <th class="border border-black p-1.5 w-44">處理方式與預定完修</th>
         </tr>
       </thead>
@@ -3338,14 +3338,77 @@ window.handlePhotoUpload = (e) => {
     function renderPhotoPreviews() {
       const strip = document.getElementById('photoPreviewStrip');
       if (!strip) return;
-      const pinTitle = document.getElementById('formTitle')?.value.trim() || '巡檢點位照片';
       strip.innerHTML = window.activeImages.map((src, i) => `
         <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-slate-600 shrink-0 group">
-          <img src="${src}" onclick="openPhotoLightboxFromActiveImages(${i}, '${pinTitle.replace(/'/g, "\\'")}')" title="點擊放大檢視" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
+          <img src="${src}" onclick="openPhotoLightboxFromActiveImages(${i}, document.getElementById('formTitle')?.value.trim() || '滴漏點位照片')" title="點擊放大檢視" class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
           <button type="button" onclick="event.stopPropagation(); window.activeImages.splice(${i},1);renderPhotoPreviews()" class="absolute top-0.5 right-0.5 bg-rose-600 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold">×</button>
         </div>
       `).join('');
     }
+
+    window.lightboxState = { images: [], index: 0, caption: '' };
+
+    function renderPhotoLightboxView() {
+      const { images, index, caption } = window.lightboxState;
+      if (!images || images.length === 0) return;
+      const imgEl = document.getElementById('lightboxImage');
+      const capEl = document.getElementById('lightboxCaption');
+      const cntEl = document.getElementById('lightboxCounter');
+      const prevBtn = document.getElementById('btnLightboxPrev');
+      const nextBtn = document.getElementById('btnLightboxNext');
+
+      if (imgEl) imgEl.src = images[index];
+      if (capEl) capEl.innerText = caption || '現場照片預覽';
+      if (cntEl) cntEl.innerText = images.length > 1 ? `(${index + 1} / ${images.length})` : '';
+
+      if (prevBtn && nextBtn) {
+        if (images.length > 1) {
+          prevBtn.classList.remove('hidden');
+          nextBtn.classList.remove('hidden');
+        } else {
+          prevBtn.classList.add('hidden');
+          nextBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    window.openPhotoLightboxFromActiveImages = function(startIndex = 0, caption = '滴漏點位照片') {
+      if (!Array.isArray(window.activeImages) || window.activeImages.length === 0) return;
+      window.lightboxState = {
+        images: [...window.activeImages],
+        index: Math.max(0, Math.min(startIndex, window.activeImages.length - 1)),
+        caption
+      };
+      renderPhotoLightboxView();
+      openModal('photoLightboxModal');
+    };
+
+    window.openPinPhotoLightbox = function(pinId, startIndex = 0) {
+      const pin = window.pins.find(p => p.id === pinId);
+      if (!pin || !Array.isArray(pin.images) || pin.images.length === 0) return;
+      window.lightboxState = {
+        images: [...pin.images],
+        index: Math.max(0, Math.min(startIndex, pin.images.length - 1)),
+        caption: pin.title || '滴漏點位照片'
+      };
+      renderPhotoLightboxView();
+      openModal('photoLightboxModal');
+    };
+
+    window.navigatePhotoLightbox = function(step) {
+      const len = window.lightboxState.images.length;
+      if (len <= 1) return;
+      window.lightboxState.index = (window.lightboxState.index + step + len) % len;
+      renderPhotoLightboxView();
+    };
+
+    document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('photoLightboxModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeModal('photoLightboxModal');
+      else if (e.key === 'ArrowLeft') navigatePhotoLightbox(-1);
+      else if (e.key === 'ArrowRight') navigatePhotoLightbox(1);
+    });
 
 
 
@@ -4006,7 +4069,7 @@ function drawDataUrlToCanvas(pad, dataUrl) {
               ` : '<div class="text-[10px] text-gray-400 italic">（未附現場照片）</div>'}
             </td>
             <td class="border border-black p-2 space-y-1.5">
-              <div><span class="font-bold text-gray-700">損害發生日期：</span><br><span class="font-mono">${p.damage_date || '未紀錄'}</span></div>
+              <div><span class="font-bold text-gray-700">損害發生(發現)日期：</span><br><span class="font-mono">${p.damage_date || '未紀錄'}</span></div>
               <div class="pt-1 border-t border-gray-200">
                 <span class="font-bold text-gray-700">原因與損害說明：</span>
                 <p class="text-xs text-gray-800 whitespace-pre-wrap mt-0.5">${p.description || '無詳細說明'}</p>
@@ -4179,7 +4242,7 @@ function drawDataUrlToCanvas(pad, dataUrl) {
               <div class="font-bold text-black">${p.title}</div>
               <p class="text-xs text-gray-900 whitespace-pre-wrap mt-1">${p.description || '無詳細說明'}</p>
               <div class="text-[10px] text-gray-500 mt-2 pt-1 border-t border-gray-200">
-                原屬活動檔期：${p.activity_name || '未指定'} | 發生日期：${p.damage_date || '未紀錄'}
+                原屬活動檔期：${p.activity_name || '未指定'} | 發生(發現)日期：${p.damage_date || '未紀錄'}
               </div>
             </td>
           </tr>
