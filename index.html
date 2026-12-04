@@ -3049,7 +3049,13 @@ window.saveGlobalProjectHeader = async function(e) {
         end,
         sigA: existing.sigA || '',
         sigB: existing.sigB || '',
-        sigTime: existing.sigTime || null
+        sigTime: existing.sigTime || null,
+        checkOutSigA: existing.checkOutSigA || '',
+        checkOutSigB: existing.checkOutSigB || '',
+        checkOutSigTime: existing.checkOutSigTime || null,
+        appendixSigA: existing.appendixSigA || '',
+        appendixSigB: existing.appendixSigB || '',
+        appendixSigTime: existing.appendixSigTime || null
       };
 
       await saveStoredHeaderListToCloud(headerObj);
@@ -3860,18 +3866,10 @@ function drawDataUrlToCanvas(pad, dataUrl) {
     function initAppendixSignaturePads() {
       sigPadAppendixA = setupSingleCanvas('canvasAppendixA');
       sigPadAppendixB = setupSingleCanvas('canvasAppendixB');
-      
+
       const activeHeader = window.currentExportHeader || {};
-      if (activeHeader.sigA && sigPadAppendixA) {
-        const img = new Image();
-        img.onload = () => sigPadAppendixA.ctx.drawImage(img, 0, 0, sigPadAppendixA.canvas.clientWidth, sigPadAppendixA.canvas.clientHeight);
-        img.src = activeHeader.sigA;
-      }
-      if (activeHeader.sigB && sigPadAppendixB) {
-        const img = new Image();
-        img.onload = () => sigPadAppendixB.ctx.drawImage(img, 0, 0, sigPadAppendixB.canvas.clientWidth, sigPadAppendixB.canvas.clientHeight);
-        img.src = activeHeader.sigB;
-      }
+      drawDataUrlToCanvas(sigPadAppendixA, activeHeader.appendixSigA || '');
+      drawDataUrlToCanvas(sigPadAppendixB, activeHeader.appendixSigB || '');
     }
 
     window.clearAppendixSignature = function(party) {
@@ -3882,19 +3880,22 @@ function drawDataUrlToCanvas(pad, dataUrl) {
 
     window.confirmAndPrintAppendix24 = async function() {
       const headerData = window.currentExportHeader || {};
-      
+
       const imgA = sigPadAppendixA ? sigPadAppendixA.canvas.toDataURL('image/png') : '';
       const imgB = sigPadAppendixB ? sigPadAppendixB.canvas.toDataURL('image/png') : '';
+      const nowIso = new Date().toISOString();
 
-      headerData.sigA = imgA;
-      headerData.sigB = imgB;
+      headerData.appendixSigA = imgA;
+      headerData.appendixSigB = imgB;
+      headerData.appendixSigTime = nowIso;
 
       if (headerData.id) {
         let list = getStoredHeaderList();
         const idx = list.findIndex(h => h.id === headerData.id);
         if (idx >= 0) {
-          list[idx].sigA = imgA;
-          list[idx].sigB = imgB;
+          list[idx].appendixSigA = imgA;
+          list[idx].appendixSigB = imgB;
+          list[idx].appendixSigTime = nowIso;
           await saveStoredHeaderListToCloud(list[idx]);
         }
       }
@@ -4040,21 +4041,21 @@ function drawDataUrlToCanvas(pad, dataUrl) {
 
       const loadPromises = [];
 
-      if (headerData.sigA && imgRptA && placeholderRptA) {
+      if (headerData.appendixSigA && imgRptA && placeholderRptA) {
         loadPromises.push(new Promise((resolve) => {
           imgRptA.onload = () => { imgRptA.classList.remove('hidden'); placeholderRptA.classList.add('hidden'); resolve(); };
           imgRptA.onerror = resolve;
-          imgRptA.src = headerData.sigA;
+          imgRptA.src = headerData.appendixSigA;
         }));
       } else if (imgRptA && placeholderRptA) {
         imgRptA.classList.add('hidden'); placeholderRptA.classList.remove('hidden');
       }
 
-      if (headerData.sigB && imgRptB && placeholderRptB) {
+      if (headerData.appendixSigB && imgRptB && placeholderRptB) {
         loadPromises.push(new Promise((resolve) => {
           imgRptB.onload = () => { imgRptB.classList.remove('hidden'); placeholderRptB.classList.add('hidden'); resolve(); };
           imgRptB.onerror = resolve;
-          imgRptB.src = headerData.sigB;
+          imgRptB.src = headerData.appendixSigB;
         }));
       } else if (imgRptB && placeholderRptB) {
         imgRptB.classList.add('hidden'); placeholderRptB.classList.remove('hidden');
