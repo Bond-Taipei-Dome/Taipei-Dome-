@@ -2988,7 +2988,7 @@ const trackCellHtml = statusBlocks.join('<div class="border-t border-gray-300 my
                   ${h.activity}
                   ${h.id === activeId ? '<span class="bg-amber-500 text-slate-950 px-2 py-0.5 rounded text-[10px] font-black">使用中</span>' : ''}
                 </div>
-                <div class="text-slate-400 mt-0.5">單位: ${h.unit || '未指定'} | 期間: ${h.start ? h.start.replace('T', ' ') : '--'} ~ ${h.end ? h.end.replace('T', ' ') : '--'}</div>
+                <div class="text-slate-400 mt-0.5">單位: ${h.unit || '未指定'} | 期間: ${formatDateToTwFullString(h.start)} ~ ${formatDateToTwFullString(h.end)}</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="editProjectHeader('${h.id}')" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-amber-300 rounded font-semibold min-h-[40px]">編輯</button>
@@ -3031,8 +3031,10 @@ window.saveGlobalProjectHeader = async function(e) {
       const editId = document.getElementById('headerEditId')?.value;
       const activity = document.getElementById('globalActivityName')?.value.trim();
       const unit = document.getElementById('globalRenterUnit')?.value.trim();
-      const start = document.getElementById('globalRentStartDate')?.value;
-      const end = document.getElementById('globalRentEndDate')?.value;
+      const rawStart = document.getElementById('globalRentStartDate')?.value;
+      const rawEnd = document.getElementById('globalRentEndDate')?.value;
+      const start = rawStart ? new Date(rawStart).toISOString() : null;
+      const end = rawEnd ? new Date(rawEnd).toISOString() : null;
 
       if (!activity) return showToast('請填寫活動名稱！', 'error');
 
@@ -3067,8 +3069,8 @@ window.saveGlobalProjectHeader = async function(e) {
       document.getElementById('headerEditId').value = h.id;
       document.getElementById('globalActivityName').value = h.activity || '';
       document.getElementById('globalRenterUnit').value = h.unit || '';
-      document.getElementById('globalRentStartDate').value = h.start || '';
-      document.getElementById('globalRentEndDate').value = h.end || '';
+      document.getElementById('globalRentStartDate').value = toLocalDatetimeInputString(h.start);
+      document.getElementById('globalRentEndDate').value = toLocalDatetimeInputString(h.end);
     };
 
 window.deleteProjectHeader = async function(id) {
@@ -3597,6 +3599,15 @@ if (imageSize > 1500000) {
       }
       openModal('confirmModal');
     };
+
+    function toLocalDatetimeInputString(dtStr) {
+      if (!dtStr) return '';
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(dtStr)) return dtStr;
+      const d = new Date(dtStr);
+      if (isNaN(d.getTime())) return dtStr.substring(0, 16);
+      const pad = n => n.toString().padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
 
     function formatDateToTwFullString(dtStr) {
       if (!dtStr) return '--';
