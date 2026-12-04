@@ -3149,7 +3149,7 @@ window.deleteProjectHeader = async function(id) {
 
     function safeFormatForDatetimeInput(dtStr) {
       if (!dtStr) return '';
-      return dtStr.length === 16 ? dtStr : dtStr.substring(0, 16);
+      return toLocalDatetimeInputString(dtStr);
     }
 
     function openPinModalForCreate(x, y) {
