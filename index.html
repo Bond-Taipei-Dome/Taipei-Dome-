@@ -1081,6 +1081,35 @@
 
   <!-- 核心邏輯腳本 -->
   <script>
+
+    async function syncVersionByFileModified() {
+  const badge = document.getElementById('autoVersionBadge');
+  const fallbackVersion = 'v2026.11.25'; // 抓不到檔案時間時的備用版號
+  if (!badge) return;
+
+  badge.innerText = fallbackVersion;
+
+  try {
+    const res = await fetch(window.location.href, {
+      method: 'HEAD',
+      cache: 'no-cache'
+    });
+    const lastMod = res.headers.get('last-modified');
+    if (!lastMod) return;
+
+    const d = new Date(lastMod);
+    if (isNaN(d.getTime())) return;
+
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    badge.innerText = `v${yyyy}.${mm}.${dd}`;
+  } catch (e) {
+    // 本機開檔或無標頭時保留備用版號，不干擾系統運作
+  }
+}
+
+
     const SUPABASE_URL = 'https://pmwnnkemklbeuzupdvlq.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_XFUvaEUIqj8KKmVAgjpMqA_XpEyI11e';
 
@@ -1132,15 +1161,8 @@
       fetchProjectHeadersFromCloud();
       fetchAssetTransactionsFromCloud();
 
-      // 設定動態版本日期
-      const today = new Date();
-      const yyyy = today.getFullYear();
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const dd = String(today.getDate()).padStart(2, '0');
-      const versionBadge = document.getElementById('autoVersionBadge');
-      if (versionBadge) {
-        versionBadge.innerText = `v${yyyy}.${mm}.${dd}`;
-      }
+      // 依檔案最後修改時間更新版號（抓不到時維持備用版號）
+      syncVersionByFileModified();
 
       // 綁定器材品項連動選單
       const pinSelectEl = document.getElementById('txPinLocation');
