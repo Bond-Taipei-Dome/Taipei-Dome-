@@ -286,15 +286,32 @@
           <span id="cloudStatusBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
           </span>
-          <script>
-            (function() {
-              var d = new Date(document.lastModified);
-              var yyyy = d.getFullYear();
-              var mm = String(d.getMonth() + 1).padStart(2, '0');
-              var dd = String(d.getDate()).padStart(2, '0');
-              document.getElementById('auto-ver').textContent = 'v' + yyyy + '.' + mm + '.' + dd;
-            })();
-          </script>
+          async function syncVersionByFileModified() {
+      const badge = document.getElementById('auto-ver');
+      const fallbackVersion = 'v2026.11.25'; // 抓不到檔案時間時的備用版號
+      if (!badge) return;
+
+      badge.innerText = fallbackVersion;
+
+      try {
+        const res = await fetch(window.location.href, {
+          method: 'HEAD',
+          cache: 'no-cache'
+        });
+        const lastMod = res.headers.get('last-modified');
+        if (!lastMod) return;
+
+        const d = new Date(lastMod);
+        if (isNaN(d.getTime())) return;
+
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        badge.innerText = `v${yyyy}.${mm}.${dd}`;
+      } catch (e) {
+        // 本機開檔或無標頭時保留備用版號，不干擾系統運作
+      }
+    }
         </div>
       </div>
 
@@ -865,10 +882,10 @@ function getUpperFloors(mapId) {
     let isTransformPending = false;
 
     document.addEventListener('DOMContentLoaded', () => {
+      syncVersionByFileModified();
       initSupabaseConnection();
       loadMap(window.currentMapId);
       setupInteractions();
-
     });
 
     function updateCloudBadge(isOk, msg = '') {
