@@ -1387,6 +1387,64 @@ const idx = window.projectHeadersCache.findIndex(
         return matchesFloor && matchesStatus && matchesKey;
       });
 
+      const nowMs = Date.now();
+      const floorRankMap = {
+        'map-b2': 1,
+        'map-b1': 2,
+        'map-l1': 3,
+        'map-l2': 4,
+        'map-l3': 5,
+        'map-l4': 6,
+        'map-l5': 7,
+        'map-l6': 8,
+        'map-rf': 9,
+        'map-sec-north': 101,
+        'map-sec-south': 102,
+        'map-sec-east': 103,
+        'map-sec-west': 104
+      };
+
+      const getPinScheduleEndMs = (pin) => {
+        const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+        const matchedHeader = pin.activity_name
+          ? headers.find(h => h.activity === pin.activity_name)
+          : null;
+
+        const rawEnd = (matchedHeader && matchedHeader.end) || pin.rent_end_date || '';
+        if (!rawEnd) return Number.POSITIVE_INFINITY;
+        const parsed = new Date(rawEnd).getTime();
+        return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+      };
+
+      const getDamageDateMs = (pin) => {
+        if (!pin.damage_date) return Number.NEGATIVE_INFINITY;
+        const parsed = new Date(pin.damage_date).getTime();
+        return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+      };
+
+      filtered.sort((a, b) => {
+        // 1. 第一依據：檔期結束時間距離現在由近而遠
+        const endA = getPinScheduleEndMs(a);
+        const endB = getPinScheduleEndMs(b);
+        const distA = Number.isFinite(endA) ? Math.abs(endA - nowMs) : Number.POSITIVE_INFINITY;
+        const distB = Number.isFinite(endB) ? Math.abs(endB - nowMs) : Number.POSITIVE_INFINITY;
+        if (distA !== distB) return distA - distB;
+
+        // 2. 第二依據：樓層由下往上（B2 -> RF，剖面圖接在其後）
+        const mapA = a.map_id || a.mapId || '';
+        const mapB = b.map_id || b.mapId || '';
+        const rankA = floorRankMap[mapA] ?? 999;
+        const rankB = floorRankMap[mapB] ?? 999;
+        if (rankA !== rankB) return rankA - rankB;
+
+        // 3. 第三依據：同檔期同樓層時，依 damage_date 由近而遠（較晚/較近日期排前）
+        const dmgA = getDamageDateMs(a);
+        const dmgB = getDamageDateMs(b);
+        if (dmgA !== dmgB) return dmgB - dmgA;
+
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
+
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-500 text-sm">查無符合條件之巡檢案件</td></tr>`;
         return;
