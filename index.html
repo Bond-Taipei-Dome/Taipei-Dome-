@@ -1412,9 +1412,17 @@ const idx = window.projectHeadersCache.findIndex(
       const normalizeText = (v) => String(v || '').trim();
 
       // 取得「日期層級」的毫秒數（忽略時分秒，同一天視為同一天）
-      const parseEndDateOnlyMs = (raw) => {
+      const parseDateOnlyMs = (raw) => {
         if (!raw) return Number.NaN;
-        const d = new Date(raw);
+        const str = String(raw).trim();
+        const ymdMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (ymdMatch) {
+          const y = Number(ymdMatch[1]);
+          const m = Number(ymdMatch[2]) - 1;
+          const d = Number(ymdMatch[3]);
+          return new Date(y, m, d).getTime();
+        }
+        const d = new Date(str);
         if (Number.isNaN(d.getTime())) return Number.NaN;
         return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
       };
@@ -1425,8 +1433,8 @@ const idx = window.projectHeadersCache.findIndex(
         return Number.isNaN(t) ? Number.NaN : t;
       };
 
-      // 僅依「檔期結束日期」取得對應的日期時間戳
-      const getPinEndDateMs = (pin) => {
+      // 依「檔期開始日期」取得對應的日期時間戳（同日以 00:00 基準）
+      const getPinStartDateMs = (pin) => {
         const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
         const pinAct = normalizeText(pin.activity_name);
 
@@ -1436,12 +1444,12 @@ const idx = window.projectHeadersCache.findIndex(
           : null;
 
         const candidates = [
-          matchedHeader && matchedHeader.end,
-          pin.rent_end_date
+          matchedHeader && matchedHeader.start,
+          pin.rent_start_date
         ];
 
         for (const raw of candidates) {
-          const dayMs = parseEndDateOnlyMs(raw);
+          const dayMs = parseDateOnlyMs(raw);
           if (!Number.isNaN(dayMs)) return dayMs;
         }
         return Number.POSITIVE_INFINITY;
@@ -1453,29 +1461,27 @@ const idx = window.projectHeadersCache.findIndex(
       };
 
       filtered.sort((a, b) => {
-        // 1. 第一依據：檔期結束日期距離今天由近而遠（同日不因時分拆散）
-        const endDayA = getPinEndDateMs(a);
-        const endDayB = getPinEndDateMs(b);
-        const distDayA = Number.isFinite(endDayA) ? Math.abs(endDayA - nowDayStartMs) : Number.POSITIVE_INFINITY;
-        const distDayB = Number.isFinite(endDayB) ? Math.abs(endDayB - nowDayStartMs) : Number.POSITIVE_INFINITY;
+        // 1. 第一依據：檔期開始日期距離今天由近而遠（同日不因時分拆散）
+        const startDayA = getPinStartDateMs(a);
+        const startDayB = getPinStartDateMs(b);
+        const distDayA = Number.isFinite(startDayA) ? Math.abs(startDayA - nowDayStartMs) : Number.POSITIVE_INFINITY;
+        const distDayB = Number.isFinite(startDayB) ? Math.abs(startDayB - nowDayStartMs) : Number.POSITIVE_INFINITY;
         if (distDayA !== distDayB) return distDayA - distDayB;
 
-        // 2. 第二依據：同一檔期結束日期內，樓層由下往上（B2 -> B1 -> L1... -> RF）
+        // 2. 第二依據：同一檔期開始日期內，樓層由下往上（B2 -> B1 -> L1... -> RF）
         const mapA = a.map_id || a.mapId || '';
         const mapB = b.map_id || b.mapId || '';
         const rankA = floorRankMap[mapA] ?? 999;
         const rankB = floorRankMap[mapB] ?? 999;
         if (rankA !== rankB) return rankA - rankB;
 
-        // 3. 第三依據：同檔期結束日期且同樓層時，依 damage_date 由近而遠
+        // 3. 第三依據：同檔期開始日期且同樓層時，依 damage_date 由近而遠
         const dmgA = getDamageDateMs(a);
         const dmgB = getDamageDateMs(b);
         if (dmgA !== dmgB) return dmgB - dmgA;
 
         return String(b.id || '').localeCompare(String(a.id || ''));
       });
-
-      
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-500 text-sm">查無符合條件之巡檢案件</td></tr>`;
