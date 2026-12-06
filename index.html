@@ -1475,33 +1475,7 @@ const idx = window.projectHeadersCache.findIndex(
         return String(b.id || '').localeCompare(String(a.id || ''));
       });
 
-      const getDamageDateMs = (pin) => {
-        const ms = parseDateMs(pin.damage_date);
-        return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
-      };
-
-      filtered.sort((a, b) => {
-        // 1. 第一依據：檔期時間距離現在由近而遠
-        const endA = getPinScheduleEndMs(a);
-        const endB = getPinScheduleEndMs(b);
-        const distA = Number.isFinite(endA) ? Math.abs(endA - nowMs) : Number.POSITIVE_INFINITY;
-        const distB = Number.isFinite(endB) ? Math.abs(endB - nowMs) : Number.POSITIVE_INFINITY;
-        if (distA !== distB) return distA - distB;
-
-        // 2. 第二依據：樓層由下往上（B2 -> B1 -> L1... -> RF）
-        const mapA = a.map_id || a.mapId || '';
-        const mapB = b.map_id || b.mapId || '';
-        const rankA = floorRankMap[mapA] ?? 999;
-        const rankB = floorRankMap[mapB] ?? 999;
-        if (rankA !== rankB) return rankA - rankB;
-
-        // 3. 第三依據：同檔期同樓層時，依 damage_date 由近而遠
-        const dmgA = getDamageDateMs(a);
-        const dmgB = getDamageDateMs(b);
-        if (dmgA !== dmgB) return dmgB - dmgA;
-
-        return String(b.id || '').localeCompare(String(a.id || ''));
-      });
+      
 
       if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-500 text-sm">查無符合條件之巡檢案件</td></tr>`;
