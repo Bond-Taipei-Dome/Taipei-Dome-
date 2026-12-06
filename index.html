@@ -202,6 +202,7 @@
           <i class="fa-solid fa-boxes-stacked mr-1"></i> <span>器材點交/點退</span>
         </button>
 
+       
         <button onclick="exportAppendix24ModeA()" class="flex items-center bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="匯出設施設備損害異常紀錄表 A4 紙本報表">
           <i class="fa-solid fa-file-export mr-1"></i> <span>異常紀錄表</span>
         </button>
@@ -3742,6 +3743,33 @@ if (imageSize > 1500000) {
         return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
       } catch(e) { return dtStr; }
     }
+    
+    // 共用排序：僅依據樓層由下 (B2) 往上 (RF)，剖面圖排在最後
+    function sortPinsByFloorBottomUp(pinsList) {
+      const floorRankMap = {
+        'map-b2': 1,
+        'map-b1': 2,
+        'map-l1': 3,
+        'map-l2': 4,
+        'map-l3': 5,
+        'map-l4': 6,
+        'map-l5': 7,
+        'map-l6': 8,
+        'map-rf': 9,
+        'map-sec-north': 101,
+        'map-sec-south': 102,
+        'map-sec-east': 103,
+        'map-sec-west': 104
+      };
+
+      return [...(pinsList || [])].sort((a, b) => {
+        const mapA = a.map_id || a.mapId || '';
+        const mapB = b.map_id || b.mapId || '';
+        const rankA = floorRankMap[mapA] ?? 999;
+        const rankB = floorRankMap[mapB] ?? 999;
+        return rankA - rankB;
+      });
+    }
 
     window.exportAppendix24ModeA = function() {
       const list = getStoredHeaderList();
@@ -3759,7 +3787,9 @@ if (imageSize > 1500000) {
         pinsToExport = pinsToExport.filter(p => p.activity_name === activeHeader.activity);
       }
 
+      
       pinsToExport = pinsToExport.filter(p => !p.actual_restore_date);
+      pinsToExport = sortPinsByFloorBottomUp(pinsToExport);
 
       const shortageRows = typeof getShortageAssetRowsForAppendix24 === 'function'
         ? getShortageAssetRowsForAppendix24(activeHeader.activity || '')
@@ -3805,7 +3835,8 @@ if (imageSize > 1500000) {
     };
 
     window.exportAllVenuePendingReport = function() {
-      const allPendingPins = (window.pins || []).filter(p => p.pin_type !== 'asset' && !p.actual_restore_date);
+      const rawPendingPins = (window.pins || []).filter(p => p.pin_type !== 'asset' && !p.actual_restore_date);
+      const allPendingPins = sortPinsByFloorBottomUp(rawPendingPins);
 
       if (allPendingPins.length === 0) {
         return showToast('目前全場館無任何「待復原」異常案件！', 'info');
@@ -4135,6 +4166,8 @@ function drawDataUrlToCanvas(pad, dataUrl) {
           });
         }
       });
+
+      mergedShortageRows.sort((a, b) => compareSpaceLocation(a.pin_location, b.pin_location));
 
       return mergedShortageRows;
     }
