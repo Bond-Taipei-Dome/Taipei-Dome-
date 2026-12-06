@@ -1404,40 +1404,60 @@ const idx = window.projectHeadersCache.findIndex(
         'map-sec-west': 104
       };
 
+      const normalizeText = (v) => String(v || '').trim();
+
+      const parseDateMs = (raw) => {
+        if (!raw) return Number.NaN;
+        const t = new Date(raw).getTime();
+        return Number.isNaN(t) ? Number.NaN : t;
+      };
+
       const getPinScheduleEndMs = (pin) => {
         const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
-        const matchedHeader = pin.activity_name
-          ? headers.find(h => h.activity === pin.activity_name)
+        const pinAct = normalizeText(pin.activity_name);
+
+        // 先精準比對活動名稱，若無再嘗試包含比對（避免多餘標記或空白造成漏抓）
+        const matchedHeader = pinAct
+          ? (headers.find(h => normalizeText(h.activity) === pinAct) ||
+             headers.find(h => h.activity && (pinAct.includes(normalizeText(h.activity)) || normalizeText(h.activity).includes(pinAct))))
           : null;
 
-        const rawEnd = (matchedHeader && matchedHeader.end) || pin.rent_end_date || '';
-        if (!rawEnd) return Number.POSITIVE_INFINITY;
-        const parsed = new Date(rawEnd).getTime();
-        return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+        // 依序嘗試：檔期結束時間 -> 點位結束時間 -> 檔期開始時間 -> 點位開始時間
+        const candidates = [
+          matchedHeader && matchedHeader.end,
+          pin.rent_end_date,
+          matchedHeader && matchedHeader.start,
+          pin.rent_start_date
+        ];
+
+        for (const raw of candidates) {
+          const ms = parseDateMs(raw);
+          if (!Number.isNaN(ms)) return ms;
+        }
+        return Number.POSITIVE_INFINITY;
       };
 
       const getDamageDateMs = (pin) => {
-        if (!pin.damage_date) return Number.NEGATIVE_INFINITY;
-        const parsed = new Date(pin.damage_date).getTime();
-        return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+        const ms = parseDateMs(pin.damage_date);
+        return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
       };
 
       filtered.sort((a, b) => {
-        // 1. 第一依據：檔期結束時間距離現在由近而遠
+        // 1. 第一依據：檔期時間距離現在由近而遠
         const endA = getPinScheduleEndMs(a);
         const endB = getPinScheduleEndMs(b);
         const distA = Number.isFinite(endA) ? Math.abs(endA - nowMs) : Number.POSITIVE_INFINITY;
         const distB = Number.isFinite(endB) ? Math.abs(endB - nowMs) : Number.POSITIVE_INFINITY;
         if (distA !== distB) return distA - distB;
 
-        // 2. 第二依據：樓層由下往上（B2 -> RF，剖面圖接在其後）
+        // 2. 第二依據：樓層由下往上（B2 -> B1 -> L1... -> RF）
         const mapA = a.map_id || a.mapId || '';
         const mapB = b.map_id || b.mapId || '';
         const rankA = floorRankMap[mapA] ?? 999;
         const rankB = floorRankMap[mapB] ?? 999;
         if (rankA !== rankB) return rankA - rankB;
 
-        // 3. 第三依據：同檔期同樓層時，依 damage_date 由近而遠（較晚/較近日期排前）
+        // 3. 第三依據：同檔期同樓層時，依 damage_date 由近而遠
         const dmgA = getDamageDateMs(a);
         const dmgB = getDamageDateMs(b);
         if (dmgA !== dmgB) return dmgB - dmgA;
