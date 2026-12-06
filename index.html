@@ -1387,7 +1387,12 @@ const idx = window.projectHeadersCache.findIndex(
         return matchesFloor && matchesStatus && matchesKey;
       });
 
-      const nowMs = Date.now();
+      const nowDayStartMs = new Date(
+        new Date().getFullYear(),
+        new Date().getMonth(),
+        new Date().getDate()
+      ).getTime();
+
       const floorRankMap = {
         'map-b2': 1,
         'map-b1': 2,
@@ -1406,36 +1411,69 @@ const idx = window.projectHeadersCache.findIndex(
 
       const normalizeText = (v) => String(v || '').trim();
 
+      // 取得「日期層級」的毫秒數（忽略時分秒，同一天視為同一天）
+      const parseEndDateOnlyMs = (raw) => {
+        if (!raw) return Number.NaN;
+        const d = new Date(raw);
+        if (Number.isNaN(d.getTime())) return Number.NaN;
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      };
+
       const parseDateMs = (raw) => {
         if (!raw) return Number.NaN;
         const t = new Date(raw).getTime();
         return Number.isNaN(t) ? Number.NaN : t;
       };
 
-      const getPinScheduleEndMs = (pin) => {
+      // 僅依「檔期結束日期」取得對應的日期時間戳
+      const getPinEndDateMs = (pin) => {
         const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
         const pinAct = normalizeText(pin.activity_name);
 
-        // 先精準比對活動名稱，若無再嘗試包含比對（避免多餘標記或空白造成漏抓）
         const matchedHeader = pinAct
           ? (headers.find(h => normalizeText(h.activity) === pinAct) ||
              headers.find(h => h.activity && (pinAct.includes(normalizeText(h.activity)) || normalizeText(h.activity).includes(pinAct))))
           : null;
 
-        // 依序嘗試：檔期結束時間 -> 點位結束時間 -> 檔期開始時間 -> 點位開始時間
         const candidates = [
           matchedHeader && matchedHeader.end,
-          pin.rent_end_date,
-          matchedHeader && matchedHeader.start,
-          pin.rent_start_date
+          pin.rent_end_date
         ];
 
         for (const raw of candidates) {
-          const ms = parseDateMs(raw);
-          if (!Number.isNaN(ms)) return ms;
+          const dayMs = parseEndDateOnlyMs(raw);
+          if (!Number.isNaN(dayMs)) return dayMs;
         }
         return Number.POSITIVE_INFINITY;
       };
+
+      const getDamageDateMs = (pin) => {
+        const ms = parseDateMs(pin.damage_date);
+        return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+      };
+
+      filtered.sort((a, b) => {
+        // 1. 第一依據：檔期結束日期距離今天由近而遠（同日不因時分拆散）
+        const endDayA = getPinEndDateMs(a);
+        const endDayB = getPinEndDateMs(b);
+        const distDayA = Number.isFinite(endDayA) ? Math.abs(endDayA - nowDayStartMs) : Number.POSITIVE_INFINITY;
+        const distDayB = Number.isFinite(endDayB) ? Math.abs(endDayB - nowDayStartMs) : Number.POSITIVE_INFINITY;
+        if (distDayA !== distDayB) return distDayA - distDayB;
+
+        // 2. 第二依據：同一檔期結束日期內，樓層由下往上（B2 -> B1 -> L1... -> RF）
+        const mapA = a.map_id || a.mapId || '';
+        const mapB = b.map_id || b.mapId || '';
+        const rankA = floorRankMap[mapA] ?? 999;
+        const rankB = floorRankMap[mapB] ?? 999;
+        if (rankA !== rankB) return rankA - rankB;
+
+        // 3. 第三依據：同檔期結束日期且同樓層時，依 damage_date 由近而遠
+        const dmgA = getDamageDateMs(a);
+        const dmgB = getDamageDateMs(b);
+        if (dmgA !== dmgB) return dmgB - dmgA;
+
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      });
 
       const getDamageDateMs = (pin) => {
         const ms = parseDateMs(pin.damage_date);
