@@ -3776,12 +3776,7 @@ if (imageSize > 1500000) {
       const activeId = localStorage.getItem('dome_active_header_id') || '';
       const activeHeader = list.find(h => h.id === activeId) || {};
 
-      let pinsToExport = [];
-      if (window.currentMainView === 'map') {
-        pinsToExport = (window.pins || []).filter(p => p.pin_type !== 'asset' && (p.map_id || p.mapId) === window.currentMapId);
-      } else {
-        pinsToExport = window.pins.filter(p => p.pin_type !== 'asset');
-      }
+      let pinsToExport = (window.pins || []).filter(p => p.pin_type !== 'asset');
 
       if (activeHeader.activity) {
         pinsToExport = pinsToExport.filter(p => p.activity_name === activeHeader.activity);
