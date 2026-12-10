@@ -2003,23 +2003,101 @@ window.currentAssetStage = 'check_in';
 
 
 
-    window.toggleTxTypeHint = function() {
-      const type = window.currentAssetStage || 'check_in';
-      const hint = document.getElementById('txQtyHint');
-      const qtyInput = document.getElementById('txQty');
-      if (!hint) return;
+    function getHeaderByActivityName(activityName) {
+      if (!activityName) return null;
+      const list = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+      return list.find(h => h.activity === activityName) || null;
+    }
 
-      if (type === 'check_in') {
-        if (qtyInput) qtyInput.placeholder = '例如：100（進場點交數量）';
-        hint.innerText = '※ 進場點交：請填入本次接收或配置的數量；留用狀態於點交時僅供檢視、不可點選。';
-      } else {
-        if (qtyInput) qtyInput.placeholder = '例如：95（實際清點剩餘/退回數）';
-        hint.innerText = '※ 離場點退：請填入「實際清點剩餘／退回數」，儲存時系統將自動與目前在庫數比對並計算差額。';
+    function isActivityCheckInLocked(activityName) {
+      const h = getHeaderByActivityName(activityName);
+      if (!h) return false;
+      return !!(h.sigA && h.sigB);
+    }
+
+    window.unlockActivityCheckIn = async function(activityName) {
+      if (window.currentRole !== window.ROLES.SUPERADMIN) {
+        return showToast('僅有超級管理員（superadmin）可以解除點交鎖定！', 'error');
       }
+      if (!activityName) return;
+
+      const list = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+      const idx = list.findIndex(h => h.activity === activityName);
+      if (idx < 0) return showToast('找不到對應的活動檔期', 'error');
+
+      list[idx].sigA = '';
+      list[idx].sigB = '';
+      list[idx].sigTime = null;
+
+      if (typeof saveStoredHeaderListToCloud === 'function') {
+        await saveStoredHeaderListToCloud(list[idx]);
+      }
+
+      if (window.currentAssetStage === 'check_in') {
+        if (typeof loadExistingSignatures === 'function') loadExistingSignatures();
+        if (typeof sigPadA !== 'undefined' && sigPadA) sigPadA.ctx.clearRect(0, 0, sigPadA.canvas.width, sigPadA.canvas.height);
+        if (typeof sigPadB !== 'undefined' && sigPadB) sigPadB.ctx.clearRect(0, 0, sigPadB.canvas.width, sigPadB.canvas.height);
+      }
+
+      renderAssetInventoryUI();
+      showToast(`已由超級管理員解除「${activityName}」點交鎖定，現在可重改點交數量`, 'success');
     };
 
+    function syncCheckInLockUIState() {
+      const selectedActivity = document.getElementById('assetManagerActivitySelect')?.value || '';
+      const isCheckIn = (window.currentAssetStage || 'check_in') === 'check_in';
+      const locked = !!(selectedActivity && isCheckIn && isActivityCheckInLocked(selectedActivity));
+      const isSuperAdmin = window.currentRole === window.ROLES.SUPERADMIN;
 
+      const qtyInput = document.getElementById('txQty');
+      const submitBtn = document.querySelector('#assetManagerModal form button[type="submit"]');
+      const hintEl = document.getElementById('stageStatusHint');
 
+      if (qtyInput) {
+        qtyInput.disabled = locked && !isSuperAdmin;
+        qtyInput.classList.toggle('opacity-60', locked && !isSuperAdmin);
+      }
+      if (submitBtn) {
+        submitBtn.disabled = locked && !isSuperAdmin;
+        submitBtn.classList.toggle('opacity-50', locked && !isSuperAdmin);
+        submitBtn.classList.toggle('cursor-not-allowed', locked && !isSuperAdmin);
+      }
+
+      if (hintEl && selectedActivity) {
+        const baseText = isCheckIn
+          ? '目前為【進場點交階段】：顯示前一檔留用狀況，留用選項已鎖定不可點選。'
+          : '目前為【離場點退階段】：可於下方「各點位器材配置與庫存總覽」勾選跨檔留用；點退填寫<strong>實際清點數</strong>，系統自動算差額。';
+
+        if (locked) {
+          const safeAct = selectedActivity.replace(/'/g, "\\'");
+          const unlockBtnHtml = isSuperAdmin
+            ? ` <button type="button" onclick="unlockActivityCheckIn('${safeAct}')" class="ml-2 px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-bold">🔓 解除點交鎖定</button>`
+            : ` <span class="text-rose-300 font-bold">（需 superadmin 解鎖）</span>`;
+          hintEl.innerHTML = `${baseText} <span class="text-amber-300 font-bold">🔒 本檔已存點交簽名，點交數量已鎖定</span>${unlockBtnHtml}`;
+        } else {
+          hintEl.innerHTML = baseText;
+        }
+      }
+    }
+
+    window.toggleTxTypeHint = function() {
+      const isCheckOut = (window.currentAssetStage === 'check_out');
+      const qtyInput = document.getElementById('txQty');
+      const qtyHint = document.getElementById('txQtyHint');
+      if (qtyInput) {
+        qtyInput.placeholder = isCheckOut
+          ? '例如：95（離場點退實際清點數）'
+          : '例如：100（進場點交數量）';
+      }
+      if (qtyHint) {
+        qtyHint.innerHTML = isCheckOut
+          ? '※ 離場點退：請填入<strong>實際清點數</strong>，系統會自動與目前在庫數比對計算差額。'
+          : '※ 進場點交：請填入本次接收或配置的數量；留用狀態於點交時僅供檢視、不可點選。';
+      }
+      if (typeof syncCheckInLockUIState === 'function') {
+        syncCheckInLockUIState();
+      }
+    };
 
     window.autoLoadPreviousCheckOut = function () {
 
@@ -2071,6 +2149,11 @@ if (!pin_location) {
   return showToast('此點位已勾選留用下一檔，凍結品項與數量調整，請先取消留用', 'error');
 }
       const transaction_type = window.currentAssetStage || 'check_in';
+      if (transaction_type === 'check_in' && isActivityCheckInLocked(activity_name)) {
+        if (window.currentRole !== window.ROLES.SUPERADMIN) {
+          return showToast('此檔期已儲存點交簽名並鎖定點交數量，僅限 superadmin 解除鎖定後重改！', 'error');
+        }
+      }
       const rawInputQty = parseInt(document.getElementById('txQty').value || '0');
       let change_qty = rawInputQty;
 
@@ -2400,6 +2483,7 @@ function renderAssetInventoryUI() {
       }
 
       renderAssetPinsPreview();
+      syncCheckInLockUIState();
     }
 
 
@@ -3978,8 +4062,11 @@ function drawDataUrlToCanvas(pad, dataUrl) {
           list[idx].sigTime = nowIso;
         }
         await saveStoredHeaderListToCloud(list[idx]);
+        renderAssetInventoryUI();
         showToast(
-          isCheckOut ? '離場點退雙方簽名已成功儲存並同步至雲端！' : '進場點交雙方簽名已成功儲存並同步至雲端！',
+          isCheckOut
+            ? '離場點退雙方簽名已成功儲存並同步至雲端！'
+            : '進場點交雙方簽名已成功儲存並鎖定點交數量（僅 superadmin 可解鎖重改）！',
           'success'
         );
       } else {
