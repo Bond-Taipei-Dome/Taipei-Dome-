@@ -1257,7 +1257,14 @@
         const { data, error } = await window.supabaseClient.from('pins').select('*').order('id', { ascending: false });
         if (!error && Array.isArray(data)) {
           window.pins = data;
-          localStorage.setItem('dome_pins_cache', JSON.stringify(data));
+          try {
+            localStorage.setItem('dome_pins_cache', JSON.stringify(data));
+          } catch (cacheErr) {
+            try {
+              localStorage.removeItem('dome_pins_cache');
+            } catch (e) {}
+            console.warn('本機快取容量已滿，略過寫入 dome_pins_cache:', cacheErr);
+          }
           updateCloudBadge(true);
           renderPins();
           updateDashboardStats();
