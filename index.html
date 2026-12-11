@@ -519,6 +519,18 @@
       <p class="text-xs text-slate-400 mb-4">請輸入通行密碼解鎖巡檢權限：</p>
       <input type="password" id="inputAuthPassword" placeholder="請輸入通行密碼..." onkeydown="if(event.key==='Enter') submitAuthPassword()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white mb-2 focus:outline-none focus:border-amber-500 min-h-[36px]">
       <p id="authCooldownText" class="text-xs text-rose-400 mb-3 min-h-[16px]"></p>
+      <div class="mb-3 pt-3 border-t border-slate-700/80">
+        <div class="text-[11px] text-slate-400 mb-2">已驗證身分快速切換：</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnSwitchAdminMode" type="button" onclick="switchAuthenticatedRole('admin')" class="px-3 py-2 bg-slate-900 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-xl text-xs font-bold transition min-h-[36px]">
+            一般管理員
+          </button>
+          <button id="btnSwitchSuperAdminMode" type="button" onclick="switchAuthenticatedRole('superadmin')" class="px-3 py-2 bg-slate-900 hover:bg-slate-700 text-rose-300 border border-slate-700 rounded-xl text-xs font-bold transition min-h-[36px]">
+            超級管理員
+          </button>
+        </div>
+      </div>
+
       <div class="flex gap-2">
         <button id="btnSubmitAuth" type="button" onclick="submitAuthPassword()" class="touch-target flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow flex items-center justify-center">解鎖權限</button>
         <button type="button" onclick="resetToGuest()" class="px-4 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs min-h-[36px]">切回訪客</button>
@@ -1546,7 +1558,10 @@ const idx = window.projectHeadersCache.findIndex(
 
     window.openModal = (id) => {
   document.getElementById(id)?.classList.remove('hidden');
-  if (id === 'loginModal' && typeof refreshAuthCooldownUI === 'function') refreshAuthCooldownUI();
+  if (id === 'loginModal') {
+    if (typeof refreshAuthCooldownUI === 'function') refreshAuthCooldownUI();
+    if (typeof updateRoleSwitchButtonsUI === 'function') updateRoleSwitchButtonsUI();
+  }
 };
     window.closeModal = (id) => document.getElementById(id)?.classList.add('hidden');
     window.showToast = (msg, type = 'success') => {
@@ -3363,6 +3378,50 @@ window.deleteProjectHeader = async function(id) {
     };
 
     let authCooldownTimer = null;
+    window.verifiedAuthTiers = { admin: false, superadmin: false };
+
+    function updateRoleSwitchButtonsUI() {
+      const btnAdmin = document.getElementById('btnSwitchAdminMode');
+      const btnSuper = document.getElementById('btnSwitchSuperAdminMode');
+      if (!btnAdmin || !btnSuper) return;
+
+      const isAdminNow = window.currentRole === window.ROLES.ADMIN;
+      const isSuperNow = window.currentRole === window.ROLES.SUPERADMIN;
+
+      btnAdmin.className = isAdminNow
+        ? 'px-3 py-2 bg-amber-500 text-slate-950 border border-amber-400 rounded-xl text-xs font-black transition min-h-[36px]'
+        : 'px-3 py-2 bg-slate-900 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-xl text-xs font-bold transition min-h-[36px]';
+
+      btnSuper.className = isSuperNow
+        ? 'px-3 py-2 bg-rose-600 text-white border border-rose-400 rounded-xl text-xs font-black transition min-h-[36px]'
+        : 'px-3 py-2 bg-slate-900 hover:bg-slate-700 text-rose-300 border border-slate-700 rounded-xl text-xs font-bold transition min-h-[36px]';
+    }
+
+    window.switchAuthenticatedRole = function(targetTier) {
+      if (targetTier === 'superadmin') {
+        if (!window.verifiedAuthTiers.superadmin) {
+          const inputEl = document.getElementById('inputAuthPassword');
+          if (inputEl) inputEl.focus();
+          return showToast('請先輸入超級管理員密碼完成驗證', 'info');
+        }
+        window.currentRole = window.ROLES.SUPERADMIN;
+        document.getElementById('userRoleText').innerText = '超級場務管理員';
+        updateRoleSwitchButtonsUI();
+        closeModal('loginModal');
+        showToast('已切換至超級場務管理員模式', 'success');
+      } else if (targetTier === 'admin') {
+        if (!window.verifiedAuthTiers.admin && !window.verifiedAuthTiers.superadmin) {
+          const inputEl = document.getElementById('inputAuthPassword');
+          if (inputEl) inputEl.focus();
+          return showToast('請先輸入管理員密碼完成驗證', 'info');
+        }
+        window.currentRole = window.ROLES.ADMIN;
+        document.getElementById('userRoleText').innerText = '場務管理員';
+        updateRoleSwitchButtonsUI();
+        closeModal('loginModal');
+        showToast('已切換至一般場務管理員模式', 'success');
+      }
+    };
 
     function getAuthLockState() {
       try {
@@ -3439,16 +3498,21 @@ window.deleteProjectHeader = async function(id) {
       if (pwd === AUTH_CREDENTIALS.superadmin) {
         setAuthLockState({ failCount: 0, lockUntil: 0 });
         refreshAuthCooldownUI();
+        window.verifiedAuthTiers.superadmin = true;
+        window.verifiedAuthTiers.admin = true;
         window.currentRole = window.ROLES.SUPERADMIN;
         document.getElementById('userRoleText').innerText = '超級場務管理員';
+        updateRoleSwitchButtonsUI();
         if (inputEl) inputEl.value = '';
         closeModal('loginModal');
         showToast('超級場務管理員權限已解鎖 (具刪除點位權限)', 'success');
       } else if (pwd === AUTH_CREDENTIALS.admin) {
         setAuthLockState({ failCount: 0, lockUntil: 0 });
         refreshAuthCooldownUI();
+        window.verifiedAuthTiers.admin = true;
         window.currentRole = window.ROLES.ADMIN;
         document.getElementById('userRoleText').innerText = '場務管理員';
+        updateRoleSwitchButtonsUI();
         if (inputEl) inputEl.value = '';
         closeModal('loginModal');
         showToast('場務管理員權限已解鎖', 'success');
