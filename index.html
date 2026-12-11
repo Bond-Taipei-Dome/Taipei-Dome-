@@ -211,7 +211,7 @@
           <i class="fa-solid fa-clipboard-list mr-1"></i> <span>待修總表</span>
         </button>
 
-        <button id="btnLogin" onclick="openModal('loginModal')" class="flex items-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-700 transition min-h-[32px]">
+        <button id="btnLogin" onclick="openLoginModal()" class="flex items-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-700 transition min-h-[32px]">
           <i class="fa-solid fa-shield-halved mr-1 text-amber-400"></i>
           <span id="userRoleText">訪客</span>
         </button>
@@ -517,10 +517,11 @@
       <button onclick="closeModal('loginModal')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl p-2"><i class="fa-solid fa-xmark"></i></button>
       <h3 class="text-lg font-bold text-white mb-2"><i class="fa-solid fa-shield-halved text-amber-400 mr-2"></i>巡檢身分驗證</h3>
       <p class="text-xs text-slate-400 mb-4">請輸入通行密碼解鎖巡檢權限：</p>
-      <input type="password" id="inputAuthPassword" placeholder="請輸入通行密碼..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white mb-4 focus:outline-none focus:border-amber-500 min-h-[36px]">
+      <input type="password" id="inputAuthPassword" placeholder="請輸入通行密碼..." onkeydown="if(event.key==='Enter') submitAuthPassword()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white mb-2 focus:outline-none focus:border-amber-500 min-h-[36px]">
+      <p id="authCooldownText" class="text-xs text-rose-400 mb-3 min-h-[16px]"></p>
       <div class="flex gap-2">
-        <button onclick="submitAuthPassword()" class="touch-target flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow flex items-center justify-center">解鎖權限</button>
-        <button onclick="resetToGuest()" class="px-4 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs min-h-[36px]">切回訪客</button>
+        <button id="btnSubmitAuth" type="button" onclick="submitAuthPassword()" class="touch-target flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-sm shadow flex items-center justify-center">解鎖權限</button>
+        <button type="button" onclick="resetToGuest()" class="px-4 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs min-h-[36px]">切回訪客</button>
       </div>
     </div>
   </div>
@@ -1543,7 +1544,10 @@ const idx = window.projectHeadersCache.findIndex(
       }, 120);
     };
 
-    window.openModal = (id) => document.getElementById(id)?.classList.remove('hidden');
+    window.openModal = (id) => {
+  document.getElementById(id)?.classList.remove('hidden');
+  if (id === 'loginModal' && typeof refreshAuthCooldownUI === 'function') refreshAuthCooldownUI();
+};
     window.closeModal = (id) => document.getElementById(id)?.classList.add('hidden');
     window.showToast = (msg, type = 'success') => {
       const toast = document.getElementById('toastContainer');
@@ -2040,40 +2044,60 @@ window.currentAssetStage = 'check_in';
       }
 
       renderAssetInventoryUI();
-      showToast(`已由超級管理員解除「${activityName}」點交鎖定，現在可重改點交數量`, 'success');
+      showToast(`已由超級管理員解除「${activityName}」點交鎖定，現在可新增器材或重改點交數量（完成後請重新儲存雙方簽名以再次鎖定）`, 'success');
     };
+
+    function canModifyOrAddAssetInCurrentState(activityName) {
+      const stage = window.currentAssetStage || 'check_in';
+      if (stage !== 'check_in') {
+        return {
+          allowed: false,
+          reason: '點退階段僅供清點現有器材與勾選留用，不可新增或修改點交基準；若需新增器材，請切換至「點交階段」（已鎖定時需先由超級管理員解除點交鎖定）。'
+        };
+      }
+      if (activityName && isActivityCheckInLocked(activityName)) {
+        return {
+          allowed: false,
+          reason: '此檔期點交已簽名鎖定！請先由超級管理員（superadmin）點擊「🔓 解除點交鎖定」後再新增器材或調整數量。'
+        };
+      }
+      return { allowed: true, reason: '' };
+    }
 
     function syncCheckInLockUIState() {
       const selectedActivity = document.getElementById('assetManagerActivitySelect')?.value || '';
       const isCheckIn = (window.currentAssetStage || 'check_in') === 'check_in';
       const locked = !!(selectedActivity && isCheckIn && isActivityCheckInLocked(selectedActivity));
-      const isSuperAdmin = window.currentRole === window.ROLES.SUPERADMIN;
 
+      const assetSelect = document.getElementById('txAssetNameSelect');
+      const assetNameInput = document.getElementById('txAssetName');
       const qtyInput = document.getElementById('txQty');
       const submitBtn = document.querySelector('#assetManagerModal form button[type="submit"]');
       const hintEl = document.getElementById('stageStatusHint');
 
-      if (qtyInput) {
-        qtyInput.disabled = locked && !isSuperAdmin;
-        qtyInput.classList.toggle('opacity-60', locked && !isSuperAdmin);
+      if (assetSelect) {
+        assetSelect.disabled = locked;
+        assetSelect.classList.toggle('opacity-60', locked);
       }
-      if (submitBtn) {
-        submitBtn.disabled = locked && !isSuperAdmin;
-        submitBtn.classList.toggle('opacity-50', locked && !isSuperAdmin);
-        submitBtn.classList.toggle('cursor-not-allowed', locked && !isSuperAdmin);
+      if (assetNameInput) {
+        assetNameInput.disabled = !isCheckIn || locked;
+        assetNameInput.classList.toggle('opacity-60', !isCheckIn || locked);
+        assetNameInput.placeholder = isCheckIn
+          ? (locked ? '點交已簽名鎖定（需先解除鎖定才可新增/修改）' : '點交階段可從上方選擇或直接輸入新品項名稱')
+          : '點退階段僅可從上方下拉選單選擇既有器材清點';
       }
-
+      const isSuperAdmin = window.currentRole === window.ROLES.SUPERADMIN;
       if (hintEl && selectedActivity) {
         const baseText = isCheckIn
-          ? '目前為【進場點交階段】：顯示前一檔留用狀況，留用選項已鎖定不可點選。'
-          : '目前為【離場點退階段】：可於下方「各點位器材配置與庫存總覽」勾選跨檔留用；點退填寫<strong>實際清點數</strong>，系統自動算差額。';
+          ? '目前為【進場點交階段（未鎖定）】：可新增器材品項與設定點交數量；儲存雙方簽名後將自動鎖定。'
+          : '目前為【離場點退階段】：可於下方「各點位器材配置與庫存總覽」勾選跨檔留用；點退僅清點既有器材，不可新增新品項。';
 
         if (locked) {
           const safeAct = selectedActivity.replace(/'/g, "\\'");
           const unlockBtnHtml = isSuperAdmin
             ? ` <button type="button" onclick="unlockActivityCheckIn('${safeAct}')" class="ml-2 px-2 py-0.5 bg-rose-600 hover:bg-rose-500 text-white rounded text-[11px] font-bold">🔓 解除點交鎖定</button>`
             : ` <span class="text-rose-300 font-bold">（需 superadmin 解鎖）</span>`;
-          hintEl.innerHTML = `${baseText} <span class="text-amber-300 font-bold">🔒 本檔已存點交簽名，點交數量已鎖定</span>${unlockBtnHtml}`;
+          hintEl.innerHTML = `${baseText} <span class="text-amber-300 font-bold">🔒 本檔已存點交簽名，新增器材與點交數量已鎖定</span>${unlockBtnHtml}`;
         } else {
           hintEl.innerHTML = baseText;
         }
@@ -2149,9 +2173,26 @@ if (!pin_location) {
   return showToast('此點位已勾選留用下一檔，凍結品項與數量調整，請先取消留用', 'error');
 }
       const transaction_type = window.currentAssetStage || 'check_in';
-      if (transaction_type === 'check_in' && isActivityCheckInLocked(activity_name)) {
-        if (window.currentRole !== window.ROLES.SUPERADMIN) {
-          return showToast('此檔期已儲存點交簽名並鎖定點交數量，僅限 superadmin 解除鎖定後重改！', 'error');
+      if (transaction_type === 'check_in') {
+        const perm = canModifyOrAddAssetInCurrentState(activity_name);
+        if (!perm.allowed) {
+          return showToast(perm.reason, 'error');
+        }
+      } else if (transaction_type === 'check_out') {
+        // 點退階段不允許新增該點位原本不存在的新品項
+        const matchedPinForCheck = (window.pins || []).find(p => {
+          const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資';
+          const fullTitle = `${p.title} (${mapName})`;
+          return fullTitle === pin_location || p.title === pin_location;
+        });
+        const existsInPin = !!(matchedPinForCheck && Array.isArray(matchedPinForCheck.asset_list) && matchedPinForCheck.asset_list.some(i => i.name === asset_name));
+        const existsInTx = (window.assetTransactions || []).some(tx =>
+          tx.activity_name === activity_name &&
+          (tx.pin_location || '未指定位置') === pin_location &&
+          tx.asset_name === asset_name
+        );
+        if (!existsInPin && !existsInTx) {
+          return showToast('點退階段不可新增新品項！請切回「點交階段」（已鎖定時需先解除點交鎖定）再新增器材。', 'error');
         }
       }
       const rawInputQty = parseInt(document.getElementById('txQty').value || '0');
@@ -2490,6 +2531,10 @@ function renderAssetInventoryUI() {
 
 window.quickSelectPinForAssetTx = function(pinLocation, firstAssetName = '') {
   const selectedActivity = document.getElementById('assetManagerActivitySelect')?.value || '';
+  const isCheckIn = (window.currentAssetStage || 'check_in') === 'check_in';
+  if (selectedActivity && isCheckIn && isActivityCheckInLocked(selectedActivity)) {
+    return showToast('此檔期點交已簽名鎖定！請先由超級管理員解除點交鎖定後再調整', 'error');
+  }
   if (selectedActivity && getPinRetentionState(selectedActivity, pinLocation)) {
     return showToast('此點位已勾選留用下一檔，凍結品項與數量調整', 'error');
   }
@@ -2710,8 +2755,11 @@ function compareSpaceLocation(locA, locB) {
         return;
       }
 
+      const isCheckInLockedNow = !!(selectedActivity && !isCheckOutStage && isActivityCheckInLocked(selectedActivity));
+
       container.innerHTML = cards.map(card => {
         const isRetained = getPinRetentionState(selectedActivity, card.pin_location);
+        const isCardLocked = isRetained || isCheckInLockedNow;
         const hasThumb = card.images && card.images.length > 0;
         const itemEntries = Object.values(card.itemsMap);
         const firstAssetName = itemEntries.length > 0 ? itemEntries[0].name : '';
@@ -2730,11 +2778,11 @@ function compareSpaceLocation(locA, locB) {
            ${itemEntries.map(i => {
              const bal = Math.max(0, i.balance);
              const hasDiff = bal !== i.checkInQty;
-             const rowClickAttr = isRetained
+             const rowClickAttr = isCardLocked
                ? ''
                : `onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\\'")}', '${i.name.replace(/'/g, "\\'")}')"`;
              return `
-               <tr class="${isRetained ? 'opacity-70 cursor-not-allowed' : 'hover:bg-slate-800/40 cursor-pointer'}" ${rowClickAttr}>
+               <tr class="${isCardLocked ? 'opacity-70 cursor-not-allowed' : 'hover:bg-slate-800/40 cursor-pointer'}" ${rowClickAttr}>
                  <td class="py-1.5 px-2.5 font-bold text-slate-100">${i.name}</td>
                  <td class="py-1.5 px-2 text-right font-mono text-emerald-400">${i.checkInQty}</td>
                  <td class="py-1.5 px-2.5 text-right font-mono font-bold ${hasDiff ? 'text-rose-400 underline' : 'text-amber-400'}">${bal}</td>
@@ -2755,8 +2803,8 @@ const retainControlHtml = isCheckOutStage
        ${isRetained ? `🔒 前檔已勾選留用至 ${nextActivityName}` : '🔒 點交階段鎖定留用勾選'}
      </span>`;
 
-const adjustBtnHtml = isRetained
-  ? `<button type="button" disabled class="px-2.5 py-1 bg-slate-700/60 text-slate-500 border border-slate-600/50 rounded-lg text-[11px] font-bold cursor-not-allowed shrink-0" title="已勾選留用，凍結調整">
+const adjustBtnHtml = isCardLocked
+  ? `<button type="button" disabled class="px-2.5 py-1 bg-slate-700/60 text-slate-500 border border-slate-600/50 rounded-lg text-[11px] font-bold cursor-not-allowed shrink-0" title="${isCheckInLockedNow ? '點交已簽名鎖定，需先解除鎖定' : '已勾選留用，凍結調整'}">
        <i class="fa-solid fa-lock mr-1"></i>已鎖定
      </button>`
   : `<button type="button" onclick="quickSelectPinForAssetTx('${card.pin_location.replace(/'/g, "\\'")}', '${firstAssetName.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-purple-600/30 hover:bg-purple-600 text-purple-200 hover:text-white border border-purple-500/40 rounded-lg text-[11px] font-bold transition shrink-0">
@@ -3305,22 +3353,141 @@ window.deleteProjectHeader = async function(id) {
       document.getElementById('globalRentEndDate').value = '';
     };
 
-    window.submitAuthPassword = function() {
-      const pwd = document.getElementById('inputAuthPassword').value.trim();
-      if (pwd === 'superadmin') {
+    const AUTH_MAX_ATTEMPTS = 5;
+    const AUTH_COOLDOWN_MS = 60 * 1000; // 連續錯 5 次鎖定 60 秒
+    const AUTH_LOCK_STORAGE_KEY = 'dome_auth_lock_state';
+
+    // 請將下方兩個值替換為 Dome6233 與 TaipeiDome27946233 對應的 SHA-256 小寫十六進位雜湊值
+    const AUTH_HASHES = {
+      admin: 'PASTE_SHA256_FOR_Dome6233_HERE',
+      superadmin: 'PASTE_SHA256_FOR_TaipeiDome27946233_HERE'
+    };
+
+    let authCooldownTimer = null;
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    // 供你在瀏覽器 Console 查詢密碼雜湊值用（例如：printPasswordHash('Dome6233')）
+    window.printPasswordHash = async function(plainText) {
+      const h = await sha256Hex(String(plainText || ''));
+      console.log('SHA-256:', h);
+      return h;
+    };
+
+    function getAuthLockState() {
+      try {
+        const raw = localStorage.getItem(AUTH_LOCK_STORAGE_KEY);
+        if (!raw) return { failCount: 0, lockUntil: 0 };
+        const parsed = JSON.parse(raw);
+        return {
+          failCount: Number(parsed.failCount) || 0,
+          lockUntil: Number(parsed.lockUntil) || 0
+        };
+      } catch (e) {
+        return { failCount: 0, lockUntil: 0 };
+      }
+    }
+
+    function setAuthLockState(state) {
+      localStorage.setItem(AUTH_LOCK_STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function refreshAuthCooldownUI() {
+      const btnSubmit = document.getElementById('btnSubmitAuth');
+      const inputEl = document.getElementById('inputAuthPassword');
+      const hintEl = document.getElementById('authCooldownText');
+      const state = getAuthLockState();
+      const remainingMs = state.lockUntil - Date.now();
+
+      if (remainingMs > 0) {
+        const sec = Math.ceil(remainingMs / 1000);
+        if (btnSubmit) btnSubmit.disabled = true;
+        if (inputEl) inputEl.disabled = true;
+        if (hintEl) hintEl.innerText = `密碼錯誤次數達上限，請等待 ${sec} 秒後再試`;
+
+        if (!authCooldownTimer) {
+          authCooldownTimer = setInterval(() => {
+            const left = getAuthLockState().lockUntil - Date.now();
+            if (left <= 0) {
+              clearInterval(authCooldownTimer);
+              authCooldownTimer = null;
+              setAuthLockState({ failCount: 0, lockUntil: 0 });
+              refreshAuthCooldownUI();
+            } else {
+              refreshAuthCooldownUI();
+            }
+          }, 500);
+        }
+        return true;
+      }
+
+      if (authCooldownTimer) {
+        clearInterval(authCooldownTimer);
+        authCooldownTimer = null;
+      }
+      if (btnSubmit) btnSubmit.disabled = false;
+      if (inputEl) inputEl.disabled = false;
+      if (hintEl) {
+        hintEl.innerText = state.failCount > 0
+          ? `已錯誤 ${state.failCount} / ${AUTH_MAX_ATTEMPTS} 次`
+          : '';
+      }
+      return false;
+    }
+
+    window.submitAuthPassword = async function() {
+      if (refreshAuthCooldownUI()) {
+        return showToast('輸入過於頻繁，請稍後再試', 'error');
+      }
+
+      const inputEl = document.getElementById('inputAuthPassword');
+      const pwd = (inputEl?.value || '').trim();
+      if (!pwd) {
+        return showToast('請輸入通行密碼', 'error');
+      }
+
+      const hash = await sha256Hex(pwd);
+
+      if (hash === AUTH_HASHES.superadmin) {
+        setAuthLockState({ failCount: 0, lockUntil: 0 });
+        refreshAuthCooldownUI();
         window.currentRole = window.ROLES.SUPERADMIN;
         document.getElementById('userRoleText').innerText = '超級場務管理員';
+        if (inputEl) inputEl.value = '';
         closeModal('loginModal');
         showToast('超級場務管理員權限已解鎖 (具刪除點位權限)', 'success');
-      } else if (pwd === 'admin') {
+      } else if (hash === AUTH_HASHES.admin) {
+        setAuthLockState({ failCount: 0, lockUntil: 0 });
+        refreshAuthCooldownUI();
         window.currentRole = window.ROLES.ADMIN;
         document.getElementById('userRoleText').innerText = '場務管理員';
+        if (inputEl) inputEl.value = '';
         closeModal('loginModal');
         showToast('場務管理員權限已解鎖', 'success');
       } else {
-        showToast('通行密碼不正確', 'error');
+        const current = getAuthLockState();
+        const nextFail = current.failCount + 1;
+        if (nextFail >= AUTH_MAX_ATTEMPTS) {
+          setAuthLockState({
+            failCount: nextFail,
+            lockUntil: Date.now() + AUTH_COOLDOWN_MS
+          });
+          refreshAuthCooldownUI();
+          showToast('連續輸錯 5 次，已鎖定 60 秒', 'error');
+        } else {
+          setAuthLockState({ failCount: nextFail, lockUntil: 0 });
+          refreshAuthCooldownUI();
+          showToast(`通行密碼不正確（剩餘 ${AUTH_MAX_ATTEMPTS - nextFail} 次嘗試機會）`, 'error');
+        }
       }
     };
+
 
     window.resetToGuest = function() {
       window.currentRole = window.ROLES.VISITOR;
@@ -3352,6 +3519,7 @@ window.deleteProjectHeader = async function(id) {
       if (unitEl && h.unit !== undefined) unitEl.value = h.unit || '';
       document.getElementById('formRentStartDate').value = safeFormatForDatetimeInput(h.start);
       document.getElementById('formRentEndDate').value = safeFormatForDatetimeInput(h.end);
+      renderPinAssetRows();
       showToast(`已套用檔期：${h.activity}`, 'info');
     };
 
@@ -3477,26 +3645,90 @@ window.deleteProjectHeader = async function(id) {
 
     window.pinAssetList = [];
 
+
+    function getPinAssetEditLockInfo(activityName) {
+      const cleanName = (activityName || '').trim();
+      const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+      const matchedHeader = cleanName
+        ? (headers.find(h => (h.activity || '').trim() === cleanName) ||
+           headers.find(h => h.activity && (cleanName.includes(h.activity.trim()) || h.activity.trim().includes(cleanName))))
+        : null;
+
+      const targetActivity = matchedHeader ? matchedHeader.activity : cleanName;
+      const hasCheckInSig = !!(matchedHeader && matchedHeader.sigA && matchedHeader.sigB);
+
+      const isCurrentStageCheckOut = (window.currentAssetStage === 'check_out');
+      const hasRecordedCheckOut = targetActivity
+        ? (window.assetTransactions || []).some(tx =>
+            tx &&
+            tx.activity_name === targetActivity &&
+            tx.transaction_type === 'check_out'
+          )
+        : false;
+
+      const isCheckOutPhase = isCurrentStageCheckOut || hasRecordedCheckOut;
+      const locked = hasCheckInSig && !isCheckOutPhase;
+
+      return {
+        locked,
+        targetActivity,
+        reason: locked
+          ? `「${targetActivity}」點交簽名已儲存，器材數量與品項已鎖定（需由超級管理員解除點交鎖定退回點交前狀態，或進入點退階段才可調整）。`
+          : ''
+      };
+    }
+
     window.renderPinAssetRows = function() {
       const container = document.getElementById('pinAssetRowsContainer');
       if (!container) return;
+
+      const currentAct = (document.getElementById('formActivityName')?.value || '').trim()
+        || document.getElementById('assetManagerActivitySelect')?.value
+        || '';
+      const lockInfo = getPinAssetEditLockInfo(currentAct);
+      const isLocked = lockInfo.locked;
+
+      const addBtn = document.querySelector('#assetFieldsContainer button[onclick="addPinAssetRow()"]');
+      if (addBtn) {
+        addBtn.disabled = isLocked;
+        addBtn.classList.toggle('opacity-50', isLocked);
+        addBtn.classList.toggle('cursor-not-allowed', isLocked);
+      }
+
+      const lockBannerHtml = isLocked
+        ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-2 flex items-center gap-1.5">
+             <i class="fa-solid fa-lock shrink-0"></i>
+             <span>${lockInfo.reason}</span>
+           </div>`
+        : '';
+
       if (window.pinAssetList.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-3 bg-slate-950/40 rounded-lg">尚無新增品項，請點擊右上角「新增品項」</div>`;
+        container.innerHTML = `${lockBannerHtml}<div class="text-xs text-slate-500 text-center py-3 bg-slate-950/40 rounded-lg">尚無新增品項，請點擊右上角「新增品項」</div>`;
         return;
       }
-      container.innerHTML = window.pinAssetList.map((item, idx) => `
-        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
-          <input type="text" value="${item.name || ''}" placeholder="品項名稱(如:摺疊椅)" oninput="window.pinAssetList[${idx}].name=this.value" class="flex-1 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 min-h-[32px]">
-          <input type="number" value="${item.qty || 0}" placeholder="數量" oninput="window.pinAssetList[${idx}].qty=parseInt(this.value||0)" class="w-20 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 text-right min-h-[32px]">
-          <button type="button" onclick="window.pinAssetList.splice(${idx},1); renderPinAssetRows();" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-500 text-white rounded text-xs transition"><i class="fa-solid fa-trash"></i></button>
+
+      container.innerHTML = lockBannerHtml + window.pinAssetList.map((item, idx) => `
+        <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border ${isLocked ? 'border-amber-500/30 opacity-80' : 'border-slate-700'}">
+          <input type="text" value="${item.name || ''}" placeholder="品項名稱(如:摺疊椅)" ${isLocked ? 'disabled' : ''} oninput="window.pinAssetList[${idx}].name=this.value" class="flex-1 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 min-h-[32px] ${isLocked ? 'cursor-not-allowed opacity-70' : ''}">
+          <input type="number" value="${item.qty || 0}" placeholder="數量" ${isLocked ? 'disabled' : ''} oninput="window.pinAssetList[${idx}].qty=parseInt(this.value||0)" class="w-20 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 text-right min-h-[32px] ${isLocked ? 'cursor-not-allowed opacity-70' : ''}">
+          <button type="button" ${isLocked ? 'disabled' : ''} onclick="window.pinAssetList.splice(${idx},1); renderPinAssetRows();" class="px-2.5 py-1.5 ${isLocked ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-rose-600/80 hover:bg-rose-500 text-white'} rounded text-xs transition"><i class="fa-solid fa-trash"></i></button>
         </div>
       `).join('');
     };
 
     window.addPinAssetRow = function() {
+      const currentAct = (document.getElementById('formActivityName')?.value || '').trim()
+        || document.getElementById('assetManagerActivitySelect')?.value
+        || '';
+      const lockInfo = getPinAssetEditLockInfo(currentAct);
+      if (lockInfo.locked) {
+        return showToast(lockInfo.reason, 'error');
+      }
       window.pinAssetList.push({ name: '', qty: 1 });
       renderPinAssetRows();
     };
+
+      
 
 window.handlePhotoUpload = (e) => {
       const files = Array.from(e.target.files || []);
