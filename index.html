@@ -1266,13 +1266,17 @@
           throw error;
         }
       } catch (err) {
-        updateCloudBadge(false, '權限有限制');
+        console.error('fetchPinsFromCloud 發生例外:', err);
         const cached = localStorage.getItem('dome_pins_cache');
         if (cached) {
-          window.pins = JSON.parse(cached);
-          renderPins();
-          updateDashboardStats();
+          try {
+            window.pins = JSON.parse(cached);
+            renderPins();
+            updateDashboardStats();
+            if (window.currentMainView === 'list') renderListViewTable();
+          } catch (e) {}
         }
+        updateCloudBadge(false, '本機備援模式');
       }
     }
 
