@@ -3357,28 +3357,12 @@ window.deleteProjectHeader = async function(id) {
     const AUTH_COOLDOWN_MS = 60 * 1000; // 連續錯 5 次鎖定 60 秒
     const AUTH_LOCK_STORAGE_KEY = 'dome_auth_lock_state';
 
-    // 請將下方兩個值替換為 Dome6233 與 TaipeiDome27946233 對應的 SHA-256 小寫十六進位雜湊值
-    const AUTH_HASHES = {
-      admin: 'PASTE_SHA256_FOR_Dome6233_HERE',
-      superadmin: 'PASTE_SHA256_FOR_TaipeiDome27946233_HERE'
+    const AUTH_CREDENTIALS = {
+      admin: 'Dome6233',
+      superadmin: 'TaipeiDome27946233'
     };
 
     let authCooldownTimer = null;
-
-    async function sha256Hex(text) {
-      const data = new TextEncoder().encode(text);
-      const digest = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(digest))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-
-    // 供你在瀏覽器 Console 查詢密碼雜湊值用（例如：printPasswordHash('Dome6233')）
-    window.printPasswordHash = async function(plainText) {
-      const h = await sha256Hex(String(plainText || ''));
-      console.log('SHA-256:', h);
-      return h;
-    };
 
     function getAuthLockState() {
       try {
@@ -3452,9 +3436,7 @@ window.deleteProjectHeader = async function(id) {
         return showToast('請輸入通行密碼', 'error');
       }
 
-      const hash = await sha256Hex(pwd);
-
-      if (hash === AUTH_HASHES.superadmin) {
+      if (pwd === AUTH_CREDENTIALS.superadmin) {
         setAuthLockState({ failCount: 0, lockUntil: 0 });
         refreshAuthCooldownUI();
         window.currentRole = window.ROLES.SUPERADMIN;
@@ -3462,7 +3444,7 @@ window.deleteProjectHeader = async function(id) {
         if (inputEl) inputEl.value = '';
         closeModal('loginModal');
         showToast('超級場務管理員權限已解鎖 (具刪除點位權限)', 'success');
-      } else if (hash === AUTH_HASHES.admin) {
+      } else if (pwd === AUTH_CREDENTIALS.admin) {
         setAuthLockState({ failCount: 0, lockUntil: 0 });
         refreshAuthCooldownUI();
         window.currentRole = window.ROLES.ADMIN;
