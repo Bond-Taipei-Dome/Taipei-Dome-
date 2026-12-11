@@ -1192,6 +1192,8 @@
           fetchPinsFromCloud();
           fetchProjectHeadersFromCloud();
           fetchAssetTransactionsFromCloud();
+
+          loadSystemAuth();
           
           // 即時監聽資料表變更 (Realtime Channels)
           window.supabaseClient
@@ -1220,7 +1222,36 @@
       }
     }
 
-    async function fetchPinsFromCloud() {
+    async function loadSystemAuth() {
+  if (!window.supabaseClient) return;
+
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('system_auth')
+      .select('*');
+
+    if (error) {
+      console.error('system_auth讀取失敗', error);
+      return;
+    }
+
+    const adminRow = data.find(r => r.auth_type === 'admin');
+    const superRow = data.find(r => r.auth_type === 'superadmin');
+
+    AUTH_CREDENTIALS.admin =
+      adminRow?.auth_password || '';
+
+    AUTH_CREDENTIALS.superadmin =
+      superRow?.auth_password || '';
+
+    console.log('系統密碼載入成功');
+  }
+  catch (err) {
+    console.error('密碼載入失敗', err);
+  }
+}
+
+     async function fetchPinsFromCloud() {
       if (!window.supabaseClient) return;
       try {
         const { data, error } = await window.supabaseClient.from('pins').select('*').order('id', { ascending: false });
@@ -3383,10 +3414,10 @@ window.deleteProjectHeader = async function(id) {
     const AUTH_COOLDOWN_MS = 60 * 1000; // 連續錯 5 次鎖定 60 秒
     const AUTH_LOCK_STORAGE_KEY = 'dome_auth_lock_state';
 
-    const AUTH_CREDENTIALS = {
-      admin: 'Dome6233',
-      superadmin: 'TaipeiDome27946233'
-    };
+    let AUTH_CREDENTIALS = {
+  admin: '',
+  superadmin: ''
+};
 
     let authCooldownTimer = null;
 
