@@ -190,24 +190,24 @@
       </div>
 
       <div class="flex items-center flex-wrap gap-1 sm:gap-1.5">
-        <button onclick="copyPendingListSummary()" class="flex items-center bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="一鍵複製待復原案件通報文字（可貼至 LINE）">
-          <i class="fa-solid fa-share-nodes mr-1"></i> <span>通報</span>
-        </button>
+        <button data-auth-only onclick="copyPendingListSummary()" class="flex items-center bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="一鍵複製待復原案件通報文字（可貼至 LINE）">
+  <i class="fa-solid fa-share-nodes mr-1"></i> <span>通報</span>
+</button>
 
-        <button onclick="openProjectHeaderManager()" class="flex items-center bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="管理與切換多筆活動檔期抬頭">
-          <i class="fa-solid fa-folder-tree mr-1"></i> <span>檔期</span>
-        </button>
+<button data-auth-only onclick="openProjectHeaderManager()" class="flex items-center bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="管理與切換多筆活動檔期抬頭">
+  <i class="fa-solid fa-folder-tree mr-1"></i> <span>檔期</span>
+</button>
 
-        <button onclick="openAssetManagerModal()" class="flex items-center bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="管理器材點交、點退與跨檔期數量流轉">
+        <button data-auth-only onclick="openAssetManagerModal()" class="flex items-center bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="管理器材點交、點退與跨檔期數量流轉">
           <i class="fa-solid fa-boxes-stacked mr-1"></i> <span>器材點交/點退</span>
         </button>
 
        
-        <button onclick="exportAppendix24ModeA()" class="flex items-center bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="匯出設施設備損害異常紀錄表 A4 紙本報表">
+        <button data-auth-only onclick="exportAppendix24ModeA()" class="flex items-center bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="匯出設施設備損害異常紀錄表 A4 紙本報表">
           <i class="fa-solid fa-file-export mr-1"></i> <span>異常紀錄表</span>
         </button>
 
-        <button onclick="exportAllVenuePendingReport()" class="flex items-center bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="匯出全場館所有待復原異常案件總表 A4 紙本報表">
+        <button data-auth-only onclick="exportAllVenuePendingReport()" class="flex items-center bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-2 sm:px-2.5 py-1.5 rounded-lg transition shadow-sm min-h-[32px]" title="匯出全場館所有待復原異常案件總表 A4 紙本報表">
           <i class="fa-solid fa-clipboard-list mr-1"></i> <span>待修總表</span>
         </button>
 
@@ -307,13 +307,13 @@
               <option value="unrestored">🔴 待復原案件</option>
               <option value="restored">🟢 已復原案件</option>
             </select>
-            <button onclick="copyPendingListSummary()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border border-teal-500 transition min-h-[36px] flex items-center gap-1.5 shadow">
+            <button data-auth-only onclick="openLoginModal()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border border-teal-500 transition min-h-[36px] flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-copy"></i> 一鍵複製待復原清單
             </button>
           </div>
           <div class="relative flex-1 sm:w-72">
             <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-            <input type="text" id="searchKeyword" oninput="renderListViewTable()" placeholder="搜尋標題、責任單位或活動抬頭..." class="bg-slate-700 text-white text-xs sm:text-sm rounded-lg pl-9 pr-3.5 py-2.5 border border-slate-600 w-full focus:outline-none focus:border-amber-500 min-h-[36px]">
+            <input type="text" id="searchKeyword" oninput="renderListViewTable()" placeholder="搜尋標題或活動抬頭..." class="bg-slate-700 text-white text-xs sm:text-sm rounded-lg pl-9 pr-3.5 py-2.5 border border-slate-600 w-full focus:outline-none focus:border-amber-500 min-h-[36px]">
           </div>
         </div>
 
@@ -325,8 +325,8 @@
                   <th class="py-3.5 px-4">狀態</th>
                   <th class="py-3.5 px-4">圖資區域</th>
                   <th class="py-3.5 px-4">活動抬頭與損壞標題</th>
-                  <th class="py-3.5 px-4">責任單位</th>
-                  <th class="py-3.5 px-4">復原方式</th>
+<th data-auth-only class="py-3.5 px-4">責任單位</th>
+<th class="py-3.5 px-4">復原方式</th>
                   <th class="py-3.5 px-4 text-right">操作</th>
                 </tr>
               </thead>
@@ -534,7 +534,7 @@
         <h2 id="pinModalTitle" class="text-lg font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-location-dot text-rose-500"></i> 新增巡檢點 / 器材配置點
         </h2>
-        <button type="button" id="btnShareSinglePin" onclick="copySinglePinSummary()" class="px-3 py-1.5 bg-teal-600/90 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow">
+        <button type="button" data-auth-only id="btnShareSinglePin" onclick="copySinglePinSummary()" class="px-3 py-1.5 bg-teal-600/90 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow">
           <i class="fa-solid fa-share-nodes"></i> 複製此案回報文字
         </button>
       </div>
@@ -601,15 +601,15 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold mb-1">責任單位</label>
-            <input type="text" id="formDepartment" placeholder="例如：主辦方 / 場務科" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-700 text-white min-h-[36px]">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold mb-1">損害發生(發現)日期 (damage_date)</label>
-            <input type="date" id="formDamageDate" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-600 text-white min-h-[36px]">
-          </div>
-        </div>
+  <div data-auth-only>
+    <label class="block text-xs font-semibold mb-1">責任單位</label>
+    <input type="text" id="formDepartment" placeholder="例如：主辦方 / 場務科" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-700 text-white min-h-[36px]">
+  </div>
+  <div id="damageDateFieldWrapper" class="sm:col-span-2">
+    <label class="block text-xs font-semibold mb-1">損害發生(發現)日期 (damage_date)</label>
+    <input type="date" id="formDamageDate" class="w-full bg-slate-900 rounded-lg p-2.5 text-xs border border-slate-600 text-white min-h-[36px]">
+  </div>
+</div>
 
         <div class="bg-slate-900/80 p-2 rounded-xl border border-emerald-500/40 space-y-1">
           <div class="flex items-center justify-between">
@@ -758,7 +758,7 @@
             <button type="button" onclick="autoLoadPreviousCheckOut()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-xs transition shadow flex items-center gap-1.5 min-h-[38px]" title="結算場館內各位置品項與數量帶入本檔點交基準">
               <i class="fa-solid fa-file-arrow-down"></i> 📥 重新載入場館現況
             </button>
-            <button type="button" onclick="exportAssetPrintoutForm()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-xs transition shadow flex items-center gap-1.5 min-h-[38px]" title="列印當前活動器材點交與點退紀錄表 A4 紙本報表">
+            <button type="button" data-auth-only onclick="exportAssetPrintoutForm()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-xs transition shadow flex items-center gap-1.5 min-h-[38px]" title="列印當前活動器材點交與點退紀錄表 A4 紙本報表">
               <i class="fa-solid fa-print"></i> 🖨️ 列印器材點交/點退表單
             </button>
           </div>
@@ -851,7 +851,7 @@
         </div>
 
         <!-- 點交雙方電子簽名介面 -->
-        <div class="bg-slate-900/90 p-4 rounded-xl border border-purple-500/30 my-4 space-y-3">
+         <div data-auth-only class="bg-slate-900/90 p-4 rounded-xl border border-purple-500/30 my-4 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider">✍️ 點交雙方電子簽名</h3>
             <span class="text-[11px] text-slate-400">※ 可直接在下方方框內用手指或滑鼠簽名</span>
@@ -1150,6 +1150,111 @@
     window.supabaseClient = null;
     window.projectHeadersCache = [];
     window.assetTransactions = [];
+    window.isVisitor = () => window.currentRole === window.ROLES.VISITOR;
+
+    // 訪客只能看到：損壞點位資訊、器材點位與器材數量
+    // 其餘機密欄位（檔期、租用方、租用日期、損壞日期、施工日期、施工單位、簽名）一律清空
+    function cleanPinForVisitor(pin) {
+  if (!pin || !window.isVisitor()) return pin;
+  const whitelisted = cleanPinForVisitorWhitelist(pin);
+  const safeAssets = Array.isArray(whitelisted.asset_list)
+    ? whitelisted.asset_list.map(item => ({
+        name: item?.name || '',
+        qty: Number(item?.qty || 0)
+      }))
+    : [];
+  const totalQty = whitelisted.pin_type === 'asset'
+    ? (whitelisted.asset_qty ?? safeAssets.reduce((sum, i) => sum + Number(i.qty || 0), 0))
+    : 0;
+
+  return {
+    ...whitelisted,
+    asset_list: safeAssets,
+    asset_qty: totalQty
+  };
+}
+
+     
+
+    // 訪客模式白名單：只保留公開地圖與器材數量相關欄位，其餘欄位預設剔除
+function cleanPinForVisitorWhitelist(pin) {
+  if (!pin || typeof pin !== 'object') return pin;
+  return {
+    id: pin.id,
+    map_id: pin.map_id,
+    x: pin.x,
+    y: pin.y,
+    pin_type: pin.pin_type,
+    title: pin.title,
+    department: '',
+    description: pin.description,
+    actual_restore_date: pin.actual_restore_date,
+    asset_list: pin.asset_list,
+    asset_qty: pin.asset_qty,
+    images: Array.isArray(pin.images) ? pin.images : []
+  };
+}
+
+// 訪客模式統一守門員：隱藏標記為 data-auth-only 的元素，並清理本機機密快取
+function applyVisitorModeGuard(isAuth) {
+  document.querySelectorAll('[data-auth-only]').forEach((el) => {
+    el.style.display = isAuth ? '' : 'none';
+  });
+
+  const damageDateWrapper = document.getElementById('damageDateFieldWrapper');
+if (damageDateWrapper) {
+  damageDateWrapper.classList.toggle('sm:col-span-2', !isAuth);
+}
+
+const searchInput = document.getElementById('searchKeyword');
+if (searchInput) {
+  searchInput.placeholder = isAuth
+    ? '搜尋標題、責任單位或活動抬頭...'
+    : '搜尋標題或活動抬頭...';
+}
+
+  if (!isAuth) {
+    ['allVenueSigA', 'allVenueSigB', 'dome_pin_retention_map'].forEach((key) => {
+      localStorage.removeItem(key);
+    });
+  }
+
+  if (typeof renderListViewTable === 'function') {
+    renderListViewTable();
+  }
+}
+
+
+    function cleanHeaderForVisitor(header) {
+      if (!header || !window.isVisitor()) return header;
+      return {
+        ...header,
+        activity: '',
+        unit: '',
+        start: null,
+        end: null,
+        sigA: '',
+        sigB: '',
+        sigTime: null,
+        checkOutSigA: '',
+        checkOutSigB: '',
+        checkOutSigTime: null,
+        appendixSigA: '',
+        appendixSigB: '',
+        appendixSigTime: null
+      };
+    }
+
+    function cleanTxForVisitor(tx) {
+      if (!tx || !window.isVisitor()) return tx;
+      return {
+        ...tx,
+        activity_name: '',
+        origin_activity: '',
+        path_history: '',
+        is_carried_over: false
+      };
+    }
 
     let scale = 1, panX = 0, panY = 0, isDragging = false;
     let startX = 0, startY = 0, dragDistance = 0;
@@ -1157,6 +1262,7 @@
 
     // 🌟 唯一整合的 DOMContentLoaded 初始化入口
     document.addEventListener('DOMContentLoaded', () => {
+     applyVisitorModeGuard(false);
       initSupabaseConnection();
       loadMap(window.currentMapId);
       setupInteractions();
@@ -1256,9 +1362,10 @@
       try {
         const { data, error } = await window.supabaseClient.from('pins').select('*').order('id', { ascending: false });
         if (!error && Array.isArray(data)) {
-          window.pins = data;
+          const safeData = window.isVisitor() ? data.map(cleanPinForVisitor) : data;
+          window.pins = safeData;
           try {
-            localStorage.setItem('dome_pins_cache', JSON.stringify(data));
+            localStorage.setItem('dome_pins_cache', JSON.stringify(safeData));
           } catch (cacheErr) {
             try {
               localStorage.removeItem('dome_pins_cache');
@@ -1277,7 +1384,8 @@
         const cached = localStorage.getItem('dome_pins_cache');
         if (cached) {
           try {
-            window.pins = JSON.parse(cached);
+            const parsedPins = JSON.parse(cached);
+            window.pins = window.isVisitor() ? parsedPins.map(cleanPinForVisitor) : parsedPins;
             renderPins();
             updateDashboardStats();
             if (window.currentMainView === 'list') renderListViewTable();
@@ -1300,8 +1408,10 @@
           .order('start', { ascending: true });
 
 // 在 fetchProjectHeadersFromCloud() 成功取得 data 後：
-window.projectHeadersCache = data || [];
+const rawHeaders = data || [];
+        window.projectHeadersCache = window.isVisitor() ? rawHeaders.map(cleanHeaderForVisitor) : rawHeaders;
         localStorage.setItem('dome_project_headers_cache', JSON.stringify(window.projectHeadersCache));
+
 
         // 每支手機各自維護自己目前選定的檔期，不與他人共用全域啟用鍵
         const currentActive = localStorage.getItem('dome_active_header_id');
@@ -1326,7 +1436,8 @@ window.projectHeadersCache = data || [];
     function loadProjectHeadersFromLocal() {
       const raw = localStorage.getItem('dome_project_headers_cache');
       try { 
-        window.projectHeadersCache = raw ? JSON.parse(raw) : [];
+        const parsedHeaders = raw ? JSON.parse(raw) : [];
+window.projectHeadersCache = window.isVisitor() ? parsedHeaders.map(cleanHeaderForVisitor) : parsedHeaders;
         renderProjectHeaderListUI();
       } catch (e) { 
         window.projectHeadersCache = []; 
@@ -1424,10 +1535,10 @@ const idx = window.projectHeadersCache.findIndex(
         const matchesFloor = floorFilter === 'all' || pMap === floorFilter;
         const matchesStatus = statusFilter === 'all' || (statusFilter === 'restored' ? p.actual_restore_date : !p.actual_restore_date);
         const matchesKey = !keyword || 
-          (p.title || '').toLowerCase().includes(keyword) ||
-          (p.department || '').toLowerCase().includes(keyword) ||
-          (p.activity_name || '').toLowerCase().includes(keyword) ||
-          (p.description || '').toLowerCase().includes(keyword);
+  (p.title || '').toLowerCase().includes(keyword) ||
+  (!window.isVisitor() && (p.department || '').toLowerCase().includes(keyword)) ||
+  (p.activity_name || '').toLowerCase().includes(keyword) ||
+  (p.description || '').toLowerCase().includes(keyword);
         return matchesFloor && matchesStatus && matchesKey;
       });
 
@@ -1545,11 +1656,11 @@ const idx = window.projectHeadersCache.findIndex(
             </td>
             <td class="py-3.5 px-4 font-semibold text-indigo-300">${mapName}</td>
             <td class="py-3.5 px-4">
-              <div class="font-bold text-white text-sm">${p.title}</div>
-              ${p.activity_name ? `<div class="text-[11px] text-amber-400 mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${p.activity_name}</div>` : ''}
-            </td>
-            <td class="py-3.5 px-4 text-slate-300">${p.department || '未指定'}</td>
-            <td class="py-3.5 px-4 text-slate-300">${p.repair_option || '待確定'}</td>
+  <div class="font-bold text-white text-sm">${p.title}</div>
+  ${p.activity_name ? `<div class="text-[11px] text-amber-400 mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${p.activity_name}</div>` : ''}
+</td>
+${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.department || '未指定'}</td>`}
+<td class="py-3.5 px-4 text-slate-300">${p.repair_option || '待確定'}</td>
             <td class="py-3.5 px-4 text-right space-x-1.5">
               <button onclick="locatePinOnMap('${p.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition shadow">
                 <i class="fa-solid fa-crosshairs"></i> 定位
@@ -1628,6 +1739,7 @@ const idx = window.projectHeadersCache.findIndex(
     };
 
     window.copySinglePinSummary = function() {
+     if (window.isVisitor()) return showToast('此功能僅限管理員使用', 'error');
       const pinId = document.getElementById('formPinId').value;
       const pin = window.pins.find(p => p.id === pinId);
       if (!pin) return showToast('請先選擇或儲存點位', 'info');
@@ -1654,6 +1766,7 @@ const idx = window.projectHeadersCache.findIndex(
     };
 
     window.copyPendingListSummary = function() {
+     if (window.isVisitor()) return showToast('此功能僅限管理員使用', 'error');
       const activeId = localStorage.getItem('dome_active_header_id') || '';
       const list = getStoredHeaderList();
       const activeHeader = list.find(h => h.id === activeId);
@@ -1950,6 +2063,11 @@ const idx = window.projectHeadersCache.findIndex(
 
     // 📦 器材點交與跨檔期流轉管理邏輯
     window.openAssetManagerModal = async function() {
+     if (window.isVisitor()) {
+  showToast('器材點交/點退與簽名管理僅限管理員使用', 'error');
+  openModal('loginModal');
+  return;
+}
       await fetchAssetTransactionsFromCloud();
       renderAssetManagerActivitySelector();
       openModal('assetManagerModal');
@@ -1962,6 +2080,9 @@ async function fetchAssetTransactionsFromCloud() {
         if (cached) {
           try {
             window.assetTransactions = JSON.parse(cached);
+            if (window.isVisitor()) {
+  window.assetTransactions = window.assetTransactions.map(cleanTxForVisitor);
+}
           } catch (e) {}
         }
         renderAssetInventoryUI();
@@ -1981,7 +2102,8 @@ async function fetchAssetTransactionsFromCloud() {
           const localOnly = (window.assetTransactions || []).filter(
             item => item && item.id && !cloudIds.has(item.id)
           );
-          window.assetTransactions = [...localOnly, ...data];
+          const mergedTx = [...localOnly, ...data];
+          window.assetTransactions = window.isVisitor() ? mergedTx.map(cleanTxForVisitor) : mergedTx;
           localStorage.setItem('dome_asset_tx_cache', JSON.stringify(window.assetTransactions));
         }
       } catch (err) {
@@ -1989,6 +2111,9 @@ async function fetchAssetTransactionsFromCloud() {
         if (cached) {
           try {
             window.assetTransactions = JSON.parse(cached);
+            if (window.isVisitor()) {
+  window.assetTransactions = window.assetTransactions.map(cleanTxForVisitor);
+}
           } catch (e) {}
         }
       }
@@ -2904,6 +3029,7 @@ return `
     }
 
     window.exportAssetPrintoutForm = function() {
+     if (window.isVisitor()) return showToast('此報表僅限管理員列印', 'error');
       const selectedActivity = document.getElementById('assetManagerActivitySelect').value;
       if (!selectedActivity) {
         return showToast('請先上方選擇您要列印的「活動檔期名稱」！', 'error');
@@ -3511,6 +3637,9 @@ window.deleteProjectHeader = async function(id) {
         document.getElementById('userRoleText').innerText = '超級場務管理員';
         if (inputEl) inputEl.value = '';
         closeModal('loginModal');
+        applyVisitorModeGuard(true);
+await fetchPinsFromCloud();
+await fetchProjectHeadersFromCloud();
         showToast('超級場務管理員權限已解鎖 (具刪除點位權限)', 'success');
       } else if (pwd === AUTH_CREDENTIALS.admin) {
         setAuthLockState({ failCount: 0, lockUntil: 0 });
@@ -3519,6 +3648,9 @@ window.deleteProjectHeader = async function(id) {
         document.getElementById('userRoleText').innerText = '場務管理員';
         if (inputEl) inputEl.value = '';
         closeModal('loginModal');
+        applyVisitorModeGuard(true);
+await fetchPinsFromCloud();
+await fetchProjectHeadersFromCloud();
         showToast('場務管理員權限已解鎖', 'success');
       } else {
         const current = getAuthLockState();
@@ -3539,12 +3671,18 @@ window.deleteProjectHeader = async function(id) {
     };
 
 
-    window.resetToGuest = function() {
-      window.currentRole = window.ROLES.VISITOR;
-      document.getElementById('userRoleText').innerText = '訪客';
-      closeModal('loginModal');
-      showToast('已切換為訪客模式', 'info');
-    };
+    window.resetToGuest = async function() {
+  window.currentRole = window.ROLES.VISITOR;
+  document.getElementById('userRoleText').innerText = '訪客';
+  localStorage.removeItem('dome_pins_cache');
+  localStorage.removeItem('dome_project_headers_cache');
+  localStorage.removeItem('dome_asset_tx_cache');
+  applyVisitorModeGuard(false);
+  closeModal('loginModal');
+  await fetchPinsFromCloud();
+  await fetchProjectHeadersFromCloud();
+  showToast('已切換為訪客模式', 'info');
+};
 
     window.populatePinHeaderSelect = function(matchedActivityName = '') {
       const sel = document.getElementById('formHeaderQuickSelect');
@@ -4138,6 +4276,7 @@ if (imageSize > 1500000) {
     }
 
     window.exportAppendix24ModeA = function() {
+     if (window.isVisitor()) return showToast('此報表僅限管理員使用', 'error');
       const list = getStoredHeaderList();
       const activeId = localStorage.getItem('dome_active_header_id') || '';
       const activeHeader = list.find(h => h.id === activeId) || {};
@@ -4196,6 +4335,7 @@ if (imageSize > 1500000) {
     };
 
     window.exportAllVenuePendingReport = function() {
+     if (window.isVisitor()) return showToast('此報表僅限管理員使用', 'error');
       const rawPendingPins = (window.pins || []).filter(p => p.pin_type !== 'asset' && !p.actual_restore_date);
       const allPendingPins = sortPinsByFloorBottomUp(rawPendingPins);
 
