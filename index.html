@@ -303,10 +303,11 @@
               </optgroup>
             </select>
             <select id="filterStatus" onchange="renderListViewTable()" class="bg-slate-700 text-white text-xs sm:text-sm rounded-lg px-3.5 py-2.5 border border-slate-600 focus:outline-none focus:border-amber-500 min-h-[36px]">
-              <option value="all">全部狀態</option>
-              <option value="unrestored">🔴 待復原案件</option>
-              <option value="restored">🟢 已復原案件</option>
-            </select>
+  <option value="all">全部狀態</option>
+  <option value="unrestored">🔴 待復原案件</option>
+  <option value="restored">🟢 已復原案件</option>
+  <option value="storage">🟪 主辦暫存區清單</option>
+</select>
             <button data-auth-only onclick="openLoginModal()" class="bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border border-teal-500 transition min-h-[36px] flex items-center gap-1.5 shadow">
               <i class="fa-solid fa-copy"></i> 一鍵複製待復原清單
             </button>
@@ -580,21 +581,39 @@
           <div>
             <label class="block text-xs font-semibold mb-1">點位類型</label>
             <select id="formPinType" onchange="togglePinTypeFields()" class="w-full bg-slate-900 rounded-lg p-2.5 text-sm border border-slate-700 text-white min-h-[36px]">
-              <option value="damage">🔴 毀損點位 (設施異常)</option>
-              <option value="asset">📦 器材點位 (各點位庫存配置)</option>
-            </select>
+            <option value="damage">🔴 毀損點位 (設施異常)</option>
+            <option value="asset">📦 器材點位 (各點位庫存配置)</option>
+            <option value="storage">🟪 主辦單位物品暫存區 (跨檔期交接)</option>
+          </select>
           </div>
 
           <div id="assetFieldsContainer" class="hidden mt-3 bg-slate-900/80 p-3.5 rounded-xl border border-blue-500/40 space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="text-xs font-bold text-blue-400 uppercase tracking-wider">📦 該點位多品項器材清單</div>
-              <button type="button" onclick="addPinAssetRow()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-bold transition flex items-center gap-1 shadow">
-                <i class="fa-solid fa-plus"></i> 新增品項
-              </button>
-            </div>
-            <div id="pinAssetRowsContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
-            <p class="text-[10px] text-slate-400">※ 可在此點位隨時自由增減多種不同器材與對應數量。</p>
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-blue-400 uppercase tracking-wider">📦 該點位多品項器材清單</div>
+            <button type="button" onclick="addPinAssetRow()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-xs font-bold transition flex items-center gap-1 shadow">
+              <i class="fa-solid fa-plus"></i> 新增品項
+            </button>
           </div>
+          <div id="pinAssetRowsContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          <p class="text-[10px] text-slate-400">※ 可在此點位隨時自由增減多種不同器材與對應數量。</p>
+        </div>
+
+        <div id="storageFieldsContainer" class="hidden mt-3 bg-slate-900/80 p-3.5 rounded-xl border border-purple-500/40 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-purple-300 uppercase tracking-wider">🟪 主辦單位物品暫存設定</div>
+            <button type="button" onclick="addStorageItemRow()" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-bold transition flex items-center gap-1 shadow">
+              <i class="fa-solid fa-plus"></i> 新增暫存品項
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-purple-200">指定接續檔期 (交接給下一檔主辦單位)</label>
+            <select id="formNextActivityName" class="w-full bg-slate-800 rounded-lg p-2.5 text-xs border border-purple-500/40 text-white min-h-[36px]">
+              <option value="">-- 尚未指定接續檔期 --</option>
+            </select>
+          </div>
+          <div id="storageItemRowsContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          <p class="text-[10px] text-slate-400">※ 上方「活動名稱」為目前暫存所屬檔期；此處可指定接續檔期並登錄暫存物品品項與件數。</p>
+      </div>
 
           <label class="block text-xs font-semibold mt-3 mb-1">點位名稱 / 位置地點 <span class="text-rose-400">*</span></label>
           <input type="text" id="formTitle" required placeholder="例如：B1 牆面劃傷 / 主舞台左側器材區" class="w-full bg-slate-900 rounded-lg p-2.5 text-sm border border-slate-700 text-white min-h-[36px]">
@@ -1180,12 +1199,14 @@
 function cleanPinForVisitorWhitelist(pin) {
   if (!pin || typeof pin !== 'object') return pin;
   return {
-    id: pin.id,
-    map_id: pin.map_id,
-    x: pin.x,
-    y: pin.y,
-    pin_type: pin.pin_type,
-    title: pin.title,
+  id: pin.id,
+  map_id: pin.map_id,
+  x: pin.x,
+  y: pin.y,
+  pin_type: pin.pin_type,
+  title: pin.title,
+  next_activity_name: '',
+  department: '',
     department: '',
     description: pin.description,
     actual_restore_date: pin.actual_restore_date,
@@ -1521,157 +1542,183 @@ const idx = window.projectHeadersCache.findIndex(
     };
 
     function renderListViewTable() {
-      const tbody = document.getElementById('listViewTableBody');
-      if (!tbody) return;
+  const tbody = document.getElementById('listViewTableBody');
+  if (!tbody) return;
 
-      const keyword = (document.getElementById('searchKeyword')?.value || '').toLowerCase();
-      const floorFilter = document.getElementById('filterMap')?.value || 'all';
-      const statusFilter = document.getElementById('filterStatus')?.value || 'all';
+  const keyword = (document.getElementById('searchKeyword')?.value || '').toLowerCase();
+  const floorFilter = document.getElementById('filterMap')?.value || 'all';
+  const statusFilter = document.getElementById('filterStatus')?.value || 'all';
 
-      let filtered = window.pins.filter(p => {
-        if (p.pin_type === 'asset') return false;
+  let filtered = window.pins.filter(p => {
+    const pMap = p.map_id || p.mapId;
+    const matchesFloor = floorFilter === 'all' || pMap === floorFilter;
 
-        const pMap = p.map_id || p.mapId;
-        const matchesFloor = floorFilter === 'all' || pMap === floorFilter;
-        const matchesStatus = statusFilter === 'all' || (statusFilter === 'restored' ? p.actual_restore_date : !p.actual_restore_date);
-        const matchesKey = !keyword || 
-  (p.title || '').toLowerCase().includes(keyword) ||
-  (!window.isVisitor() && (p.department || '').toLowerCase().includes(keyword)) ||
-  (p.activity_name || '').toLowerCase().includes(keyword) ||
-  (p.description || '').toLowerCase().includes(keyword);
-        return matchesFloor && matchesStatus && matchesKey;
-      });
-
-      const nowDayStartMs = new Date(
-        new Date().getFullYear(),
-        new Date().getMonth(),
-        new Date().getDate()
-      ).getTime();
-
-      const floorRankMap = {
-        'map-b2': 1,
-        'map-b1': 2,
-        'map-l1': 3,
-        'map-l2': 4,
-        'map-l3': 5,
-        'map-l4': 6,
-        'map-l5': 7,
-        'map-l6': 8,
-        'map-rf': 9,
-        'map-sec-north': 101,
-        'map-sec-south': 102,
-        'map-sec-east': 103,
-        'map-sec-west': 104
-      };
-
-      const normalizeText = (v) => String(v || '').trim();
-
-      // 取得「日期層級」的毫秒數（忽略時分秒，同一天視為同一天）
-      const parseDateOnlyMs = (raw) => {
-        if (!raw) return Number.NaN;
-        const str = String(raw).trim();
-        const ymdMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-        if (ymdMatch) {
-          const y = Number(ymdMatch[1]);
-          const m = Number(ymdMatch[2]) - 1;
-          const d = Number(ymdMatch[3]);
-          return new Date(y, m, d).getTime();
-        }
-        const d = new Date(str);
-        if (Number.isNaN(d.getTime())) return Number.NaN;
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-      };
-
-      const parseDateMs = (raw) => {
-        if (!raw) return Number.NaN;
-        const t = new Date(raw).getTime();
-        return Number.isNaN(t) ? Number.NaN : t;
-      };
-
-      // 依「檔期開始日期」取得對應的日期時間戳（同日以 00:00 基準）
-      const getPinStartDateMs = (pin) => {
-        const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
-        const pinAct = normalizeText(pin.activity_name);
-
-        const matchedHeader = pinAct
-          ? (headers.find(h => normalizeText(h.activity) === pinAct) ||
-             headers.find(h => h.activity && (pinAct.includes(normalizeText(h.activity)) || normalizeText(h.activity).includes(pinAct))))
-          : null;
-
-        const candidates = [
-          matchedHeader && matchedHeader.start,
-          pin.rent_start_date
-        ];
-
-        for (const raw of candidates) {
-          const dayMs = parseDateOnlyMs(raw);
-          if (!Number.isNaN(dayMs)) return dayMs;
-        }
-        return Number.POSITIVE_INFINITY;
-      };
-
-      const getDamageDateMs = (pin) => {
-        const ms = parseDateMs(pin.damage_date);
-        return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
-      };
-
-      filtered.sort((a, b) => {
-        // 1. 第一依據：檔期開始日期距離今天由近而遠（同日不因時分拆散）
-        const startDayA = getPinStartDateMs(a);
-        const startDayB = getPinStartDateMs(b);
-        const distDayA = Number.isFinite(startDayA) ? Math.abs(startDayA - nowDayStartMs) : Number.POSITIVE_INFINITY;
-        const distDayB = Number.isFinite(startDayB) ? Math.abs(startDayB - nowDayStartMs) : Number.POSITIVE_INFINITY;
-        if (distDayA !== distDayB) return distDayA - distDayB;
-
-        // 2. 第二依據：同一檔期開始日期內，樓層由下往上（B2 -> B1 -> L1... -> RF）
-        const mapA = a.map_id || a.mapId || '';
-        const mapB = b.map_id || b.mapId || '';
-        const rankA = floorRankMap[mapA] ?? 999;
-        const rankB = floorRankMap[mapB] ?? 999;
-        if (rankA !== rankB) return rankA - rankB;
-
-        // 3. 第三依據：同檔期開始日期且同樓層時，依 damage_date 由近而遠
-        const dmgA = getDamageDateMs(a);
-        const dmgB = getDamageDateMs(b);
-        if (dmgA !== dmgB) return dmgB - dmgA;
-
-        return String(b.id || '').localeCompare(String(a.id || ''));
-      });
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-500 text-sm">查無符合條件之巡檢案件</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(p => {
-        const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資區域';
-        const isRestored = !!p.actual_restore_date;
-        const canDelete = window.currentRole === window.ROLES.SUPERADMIN;
-        return `
-          <tr class="hover:bg-slate-700/40 transition">
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isRestored ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">
-                ${isRestored ? '🟢 已復原' : '🔴 待復原'}
-              </span>
-            </td>
-            <td class="py-3.5 px-4 font-semibold text-indigo-300">${mapName}</td>
-            <td class="py-3.5 px-4">
-  <div class="font-bold text-white text-sm">${p.title}</div>
-  ${p.activity_name ? `<div class="text-[11px] text-amber-400 mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${p.activity_name}</div>` : ''}
-</td>
-${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.department || '未指定'}</td>`}
-<td class="py-3.5 px-4 text-slate-300">${p.repair_option || '待確定'}</td>
-            <td class="py-3.5 px-4 text-right space-x-1.5">
-              <button onclick="locatePinOnMap('${p.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition shadow">
-                <i class="fa-solid fa-crosshairs"></i> 定位
-              </button>
-              ${window.currentRole !== window.ROLES.VISITOR ? `<button onclick="editPin('${p.id}')" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-lg text-xs transition"><i class="fa-solid fa-pen"></i> 編輯</button>` : ''}
-              ${canDelete ? `<button onclick="requestDeletePinDirect('${p.id}')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs transition shadow"><i class="fa-solid fa-trash"></i></button>` : ''}
-            </td>
-          </tr>
-        `;
-      }).join('');
+    if (statusFilter === 'storage') {
+      if (p.pin_type !== 'storage') return false;
+    } else {
+      // 一般損壞清單排除器材點位與主辦暫存區
+      if (p.pin_type === 'asset' || p.pin_type === 'storage') return false;
+      const matchesStatus = statusFilter === 'all' ||
+        (statusFilter === 'restored' ? p.actual_restore_date : !p.actual_restore_date);
+      if (!matchesStatus) return false;
     }
+
+    const storageItemsText = Array.isArray(p.asset_list)
+      ? p.asset_list.map(i => `${i.name || ''} ${i.qty || ''}`).join(' ')
+      : '';
+
+    const matchesKey = !keyword ||
+      (p.title || '').toLowerCase().includes(keyword) ||
+      (!window.isVisitor() && (p.department || '').toLowerCase().includes(keyword)) ||
+      (p.activity_name || '').toLowerCase().includes(keyword) ||
+      (p.next_activity_name || '').toLowerCase().includes(keyword) ||
+      (p.description || '').toLowerCase().includes(keyword) ||
+      storageItemsText.toLowerCase().includes(keyword);
+
+    return matchesFloor && matchesKey;
+  });
+
+  const nowDayStartMs = new Date(
+    new Date().getFullYear(),
+    new Date().getMonth(),
+    new Date().getDate()
+  ).getTime();
+
+  const floorRankMap = {
+    'map-b2': 1,
+    'map-b1': 2,
+    'map-l1': 3,
+    'map-l2': 4,
+    'map-l3': 5,
+    'map-l4': 6,
+    'map-l5': 7,
+    'map-l6': 8,
+    'map-rf': 9,
+    'map-sec-north': 101,
+    'map-sec-south': 102,
+    'map-sec-east': 103,
+    'map-sec-west': 104
+  };
+
+  const normalizeText = (v) => String(v || '').trim();
+
+  const parseDateOnlyMs = (raw) => {
+    if (!raw) return Number.NaN;
+    const str = String(raw).trim();
+    const ymdMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (ymdMatch) {
+      const y = Number(ymdMatch[1]);
+      const m = Number(ymdMatch[2]) - 1;
+      const d = Number(ymdMatch[3]);
+      return new Date(y, m, d).getTime();
+    }
+    const d = new Date(str);
+    if (Number.isNaN(d.getTime())) return Number.NaN;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+
+  const parseDateMs = (raw) => {
+    if (!raw) return Number.NaN;
+    const t = new Date(raw).getTime();
+    return Number.isNaN(t) ? Number.NaN : t;
+  };
+
+  const getPinStartDateMs = (pin) => {
+    const headers = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+    const pinAct = normalizeText(pin.activity_name);
+
+    const matchedHeader = pinAct
+      ? (headers.find(h => normalizeText(h.activity) === pinAct) ||
+         headers.find(h => h.activity && (pinAct.includes(normalizeText(h.activity)) || normalizeText(h.activity).includes(pinAct))))
+      : null;
+
+    const candidates = [
+      matchedHeader && matchedHeader.start,
+      pin.rent_start_date
+    ];
+
+    for (const raw of candidates) {
+      const dayMs = parseDateOnlyMs(raw);
+      if (!Number.isNaN(dayMs)) return dayMs;
+    }
+    return Number.POSITIVE_INFINITY;
+  };
+
+  const getDamageDateMs = (pin) => {
+    const ms = parseDateMs(pin.damage_date);
+    return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
+  };
+
+  filtered.sort((a, b) => {
+    const startDayA = getPinStartDateMs(a);
+    const startDayB = getPinStartDateMs(b);
+    const distDayA = Number.isFinite(startDayA) ? Math.abs(startDayA - nowDayStartMs) : Number.POSITIVE_INFINITY;
+    const distDayB = Number.isFinite(startDayB) ? Math.abs(startDayB - nowDayStartMs) : Number.POSITIVE_INFINITY;
+    if (distDayA !== distDayB) return distDayA - distDayB;
+
+    const mapA = a.map_id || a.mapId || '';
+    const mapB = b.map_id || b.mapId || '';
+    const rankA = floorRankMap[mapA] ?? 999;
+    const rankB = floorRankMap[mapB] ?? 999;
+    if (rankA !== rankB) return rankA - rankB;
+
+    const dmgA = getDamageDateMs(a);
+    const dmgB = getDamageDateMs(b);
+    if (dmgA !== dmgB) return dmgB - dmgA;
+
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-500 text-sm">查無符合條件之巡檢案件</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(p => {
+    const mapName = window.MAPS[p.map_id || p.mapId]?.name || '圖資區域';
+    const isStorage = p.pin_type === 'storage';
+    const isRestored = !!p.actual_restore_date;
+    const canDelete = window.currentRole === window.ROLES.SUPERADMIN;
+
+    const statusBadgeHtml = isStorage
+      ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">🟪 暫存區</span>`
+      : `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${isRestored ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">${isRestored ? '🟢 已復原' : '🔴 待復原'}</span>`;
+
+    const storageSubInfoHtml = isStorage
+      ? `<div class="text-[11px] text-purple-300 mt-0.5">
+           <i class="fa-solid fa-arrow-right-arrow-left mr-1"></i>接續檔期：${p.next_activity_name || '未指定'}
+           ${Array.isArray(p.asset_list) && p.asset_list.length > 0
+             ? `｜品項：${p.asset_list.map(i => `${i.name}(${i.qty || 0})`).join('、')}`
+             : ''}
+         </div>`
+      : '';
+
+    const fifthColText = isStorage
+      ? `接續：${p.next_activity_name || '未指定'}`
+      : (p.repair_option || '待確定');
+
+    return `
+      <tr class="hover:bg-slate-700/40 transition">
+        <td class="py-3.5 px-4 whitespace-nowrap">${statusBadgeHtml}</td>
+        <td class="py-3.5 px-4 font-semibold text-indigo-300">${mapName}</td>
+        <td class="py-3.5 px-4">
+          <div class="font-bold text-white text-sm">${p.title}</div>
+          ${p.activity_name ? `<div class="text-[11px] text-amber-400 mt-0.5"><i class="fa-solid fa-tag mr-1"></i>${p.activity_name}</div>` : ''}
+          ${storageSubInfoHtml}
+        </td>
+        ${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.department || '未指定'}</td>`}
+        <td class="py-3.5 px-4 text-slate-300">${fifthColText}</td>
+        <td class="py-3.5 px-4 text-right space-x-1.5">
+          <button onclick="locatePinOnMap('${p.id}')" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition shadow">
+            <i class="fa-solid fa-crosshairs"></i> 定位
+          </button>
+          ${window.currentRole !== window.ROLES.VISITOR ? `<button onclick="editPin('${p.id}')" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-lg text-xs transition"><i class="fa-solid fa-pen"></i> 編輯</button>` : ''}
+          ${canDelete ? `<button onclick="requestDeletePinDirect('${p.id}')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-xs transition shadow"><i class="fa-solid fa-trash"></i></button>` : ''}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
 
     window.locatePinOnMap = function(pinId) {
       const pin = window.pins.find(p => p.id === pinId);
@@ -1771,7 +1818,7 @@ ${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.departme
       const list = getStoredHeaderList();
       const activeHeader = list.find(h => h.id === activeId);
 
-      let pendingPins = window.pins.filter(p => p.pin_type !== 'asset' && !p.actual_restore_date);
+      let pendingPins = window.pins.filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage' && !p.actual_restore_date);
       if (activeHeader && activeHeader.activity) {
         pendingPins = pendingPins.filter(p => p.activity_name === activeHeader.activity);
       }
@@ -1861,23 +1908,29 @@ ${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.departme
       list.forEach(pin => {
         const isRestored = !!pin.actual_restore_date;
         const el = document.createElement('div');
-        if (pin.pin_type === 'asset') {
-          el.className = 'absolute cursor-pointer';
-        } else {
-          el.className = `custom-pin ${isRestored ? 'pin-restored' : 'pin-unrestored'}`;
-        }
-        el.style.left = `${pin.x}%`;
-        el.style.top = `${pin.y}%`;
+        if (pin.pin_type === 'asset' || pin.pin_type === 'storage') {
+        el.className = 'absolute cursor-pointer';
+      } else {
+        el.className = `custom-pin ${isRestored ? 'pin-restored' : 'pin-unrestored'}`;
+      }
+      el.style.left = `${pin.x}%`;
+      el.style.top = `${pin.y}%`;
 
-        if (pin.pin_type === 'asset') {
-          const totalQty = pin.asset_qty || (pin.asset_list ? pin.asset_list.reduce((s,i)=>s+i.qty,0) : 0);
-          el.innerHTML = `<div style="width:52px;height:52px;border-radius:50%;background:#2563eb;border:3px solid #ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;box-shadow:0 0 14px rgba(37,99,235,.8);font-weight:bold;line-height:1.1;padding:2px;text-align:center;">
-            <span style="font-size:16px;">📦</span>
-            <span style="font-size:10px;background:rgba(0,0,0,0.5);padding:0 4px;border-radius:4px;max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${totalQty}個</span>
-          </div>`;
-        } else {
-          el.innerHTML = isRestored ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-exclamation"></i>';
-        }
+      if (pin.pin_type === 'asset') {
+        const totalQty = pin.asset_qty ?? (pin.asset_list ? pin.asset_list.reduce((s, i) => s + parseInt(i.qty || 0), 0) : 0);
+        el.innerHTML = `<div style="width:52px;height:52px;border-radius:50%;background:#2563eb;border:3px solid #ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;box-shadow:0 0 14px rgba(37,99,235,.8);font-weight:bold;line-height:1.1;padding:2px;text-align:center;">
+          <span style="font-size:16px;">📦</span>
+          <span style="font-size:10px;background:rgba(0,0,0,0.5);padding:0 4px;border-radius:4px;max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${totalQty}個</span>
+        </div>`;
+      } else if (pin.pin_type === 'storage') {
+        const totalQty = pin.asset_qty || (pin.asset_list ? pin.asset_list.reduce((s,i)=>s+parseInt(i.qty||0),0) : 0);
+        el.innerHTML = `<div style="width:52px;height:52px;border-radius:50%;background:#7c3aed;border:3px solid #ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;box-shadow:0 0 14px rgba(124,58,237,.85);font-weight:bold;line-height:1.1;padding:2px;text-align:center;">
+          <span style="font-size:15px;">🟪</span>
+          <span style="font-size:10px;background:rgba(0,0,0,0.5);padding:0 4px;border-radius:4px;max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${totalQty}件</span>
+        </div>`;
+      } else {
+        el.innerHTML = isRestored ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-exclamation"></i>';
+      }
 
         el.onclick = (e) => { e.stopPropagation(); editPin(pin.id); };
         layer.appendChild(el);
@@ -1888,14 +1941,15 @@ ${window.isVisitor() ? '' : `<td class="py-3.5 px-4 text-slate-300">${p.departme
 
     function updateDashboardStats() {
       const currentMapPins = window.pins.filter(p => (p.map_id || p.mapId) === window.currentMapId);
-      const damagePins = currentMapPins.filter(p => p.pin_type !== 'asset');
-      const pending = damagePins.filter(p => !p.actual_restore_date).length;
-      const completed = damagePins.filter(p => !!p.actual_restore_date).length;
+      const damagePins = currentMapPins.filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage');
+    const pending = damagePins.filter(p => !p.actual_restore_date).length;
+    const completed = damagePins.filter(p => !!p.actual_restore_date).length;
 
-      document.getElementById('legendPending').innerText = pending;
-      document.getElementById('legendCompleted').innerText = completed;
-      document.getElementById('totalBadge').innerText = window.pins.filter(p => p.pin_type !== 'asset').length;
-    }
+    document.getElementById('legendPending').innerText = pending;
+    document.getElementById('legendCompleted').innerText = completed;
+    document.getElementById('totalBadge').innerText = window.pins.filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage').length;
+  }
+    
 
     function setupInteractions() {
       const viewport = document.getElementById('viewport');
@@ -3777,9 +3831,11 @@ await fetchProjectHeadersFromCloud();
       document.getElementById('formConstructDate').value = pin.construct_date || '';
       document.getElementById('formActualRestoreDate').value = pin.actual_restore_date || '';
       document.getElementById('formDescription').value = pin.description || '';
-      
-      window.pinAssetList = pin.asset_list ? [...pin.asset_list] : (pin.asset_name ? [{ name: pin.asset_name, qty: pin.asset_qty || 0 }] : []);
-      renderPinAssetRows();
+    populateNextHeaderSelect(pin.next_activity_name || '');
+
+    window.pinAssetList = pin.asset_list ? [...pin.asset_list] : (pin.asset_name ? [{ name: pin.asset_name, qty: pin.asset_qty || 0 }] : []);
+    renderPinAssetRows();
+    renderStorageItemRows();
 
       document.getElementById('btnShareSinglePin').classList.remove('hidden');
 
@@ -3821,15 +3877,70 @@ await fetchProjectHeadersFromCloud();
       }
     };
 
-    window.togglePinTypeFields = function() {
-      const pType = document.getElementById('formPinType').value;
-      const container = document.getElementById('assetFieldsContainer');
-      if (pType === 'asset') {
-        container?.classList.remove('hidden');
-      } else {
-        container?.classList.add('hidden');
-      }
-    };
+    window.populateNextHeaderSelect = function(selectedNextActivity = '') {
+    const sel = document.getElementById('formNextActivityName');
+    if (!sel) return;
+    const list = typeof getStoredHeaderList === 'function' ? getStoredHeaderList() : [];
+    sel.innerHTML = '<option value="">-- 尚未指定接續檔期 --</option>' +
+      list.map(h => {
+        const act = h.activity || '';
+        const selected = selectedNextActivity && act === selectedNextActivity ? 'selected' : '';
+        return `<option value="${act}" ${selected}>${act} (${h.unit || '未設定單位'})</option>`;
+      }).join('');
+  };
+
+  window.renderStorageItemRows = function() {
+    const container = document.getElementById('storageItemRowsContainer');
+    if (!container) return;
+    if (!Array.isArray(window.pinAssetList) || window.pinAssetList.length === 0) {
+      container.innerHTML = '<div class="text-xs text-slate-500 text-center py-3 bg-slate-950/40 rounded-lg">尚無暫存物品，請點擊右上角「新增暫存品項」</div>';
+      return;
+    }
+    container.innerHTML = window.pinAssetList.map((item, idx) => `
+      <div class="flex items-center gap-2 bg-slate-800 p-2 rounded-lg border border-slate-700">
+        <input type="text" value="${item.name || ''}" placeholder="暫存物品名稱(如:道具箱/音響架)" oninput="window.pinAssetList[${idx}].name=this.value" class="flex-1 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 min-h-[32px]">
+        <input type="number" min="0" value="${item.qty || 0}" placeholder="數量" oninput="window.pinAssetList[${idx}].qty=parseInt(this.value||0)" class="w-20 bg-slate-900 text-white text-xs rounded p-2 border border-slate-600 text-right min-h-[32px]">
+        <button type="button" onclick="window.pinAssetList.splice(${idx},1); renderStorageItemRows();" class="px-2.5 py-1.5 bg-rose-600/80 hover:bg-rose-500 text-white rounded text-xs transition"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    `).join('');
+  };
+
+  window.addStorageItemRow = function() {
+    if (!Array.isArray(window.pinAssetList)) window.pinAssetList = [];
+    window.pinAssetList.push({ name: '', qty: 1 });
+    renderStorageItemRows();
+  };
+
+  window.togglePinTypeFields = function() {
+  const pType = document.getElementById('formPinType')?.value || 'damage';
+  const assetContainer = document.getElementById('assetFieldsContainer');
+  const storageContainer = document.getElementById('storageFieldsContainer');
+
+  const damageOnlyWrappers = [
+    document.getElementById('damageDateFieldWrapper'),
+    document.getElementById('actualRestoreFieldWrapper'),
+    document.getElementById('repairOptionFieldWrapper')
+  ];
+
+  const isDamage = (pType === 'damage');
+  damageOnlyWrappers.forEach(el => {
+    if (el) el.style.display = isDamage ? '' : 'none';
+  });
+
+  if (pType === 'asset') {
+    assetContainer?.classList.remove('hidden');
+    storageContainer?.classList.add('hidden');
+  } else if (pType === 'storage') {
+    storageContainer?.classList.remove('hidden');
+    assetContainer?.classList.add('hidden');
+    const currentNext = document.getElementById('formNextActivityName')?.value || '';
+    populateNextHeaderSelect(currentNext);
+    renderStorageItemRows();
+  } else {
+    assetContainer?.classList.add('hidden');
+    storageContainer?.classList.add('hidden');
+  }
+};
 
     window.pinAssetList = [];
 
@@ -4112,7 +4223,8 @@ if (imageSize > 1500000) {
           pin_type: document.getElementById('formPinType').value,
           title: titleVal,
           activity_name: activityVal,
-          renter_unit: renterUnitVal,
+        renter_unit: renterUnitVal,
+        next_activity_name: (document.getElementById('formNextActivityName')?.value || '').trim(),
           rent_start_date: document.getElementById('formRentStartDate').value || null,
           rent_end_date: document.getElementById('formRentEndDate').value || null,
           department: document.getElementById('formDepartment').value.trim(),
@@ -4281,7 +4393,7 @@ if (imageSize > 1500000) {
       const activeId = localStorage.getItem('dome_active_header_id') || '';
       const activeHeader = list.find(h => h.id === activeId) || {};
 
-      let pinsToExport = (window.pins || []).filter(p => p.pin_type !== 'asset');
+      let pinsToExport = (window.pins || []).filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage');
 
       if (activeHeader.activity) {
         pinsToExport = pinsToExport.filter(p => p.activity_name === activeHeader.activity);
@@ -4336,7 +4448,7 @@ if (imageSize > 1500000) {
 
     window.exportAllVenuePendingReport = function() {
      if (window.isVisitor()) return showToast('此報表僅限管理員使用', 'error');
-      const rawPendingPins = (window.pins || []).filter(p => p.pin_type !== 'asset' && !p.actual_restore_date);
+      const rawPendingPins = (window.pins || []).filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage' && !p.actual_restore_date);
       const allPendingPins = sortPinsByFloorBottomUp(rawPendingPins);
 
       if (allPendingPins.length === 0) {
@@ -4680,7 +4792,7 @@ function drawDataUrlToCanvas(pad, dataUrl) {
 
 
     function generateAppendix24Printout(pinsList, headerData = {}) {
-      const damagePinsOnly = (pinsList || []).filter(p => p.pin_type !== 'asset');
+      const damagePinsOnly = (pinsList || []).filter(p => p.pin_type !== 'asset' && p.pin_type !== 'storage');
 
       document.getElementById('rptActivityName').innerText = headerData.activity || damagePinsOnly[0]?.activity_name || '未指定活動';
       document.getElementById('rptRenterUnit').innerText = headerData.unit || damagePinsOnly[0]?.renter_unit || '未指定單位';
