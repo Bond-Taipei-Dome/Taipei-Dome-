@@ -1284,6 +1284,9 @@ if (searchInput) {
     // 🌟 唯一整合的 DOMContentLoaded 初始化入口
     document.addEventListener('DOMContentLoaded', () => {
      applyVisitorModeGuard(false);
+      if (typeof fetchProjectHeadersFromCloud === 'function') {
+  fetchProjectHeadersFromCloud();
+}
       initSupabaseConnection();
       loadMap(window.currentMapId);
       setupInteractions();
@@ -1417,41 +1420,87 @@ if (searchInput) {
     }
 
     // ☁️ 雲端同步：專案檔期抬頭讀寫
-    async function fetchProjectHeadersFromCloud() {
-      if (!window.supabaseClient) {
-        loadProjectHeadersFromLocal();
+    function normalizeProjectHeader(row) {
+  if (!row || typeof row !== 'object') return null;
+  const normalized = {
+    id: row.id,
+    activity: row.activity ?? row.activity_name ?? '',
+    unit: row.unit ?? row.renter_unit ?? '',
+    start: row.start ?? row.rent_start_date ?? null,
+    end: row.end ?? row.rent_end_date ?? null,
+    sigA: row.sigA ?? row.sig_a ?? '',
+    sigB: row.sigB ?? row.sig_b ?? '',
+    sigTime: row.sigTime ?? row.sig_time ?? null,
+    checkOutSigA: row.checkOutSigA ?? row.check_out_sig_a ?? '',
+    checkOutSigB: row.checkOutSigB ?? row.check_out_sig_b ?? '',
+    checkOutSigTime: row.checkOutSigTime ?? row.check_out_sig_time ?? null,
+    appendixSigA: row.appendixSigA ?? row.appendix_sig_a ?? '',
+    appendixSigB: row.appendixSigB ?? row.appendix_sig_b ?? '',
+    appendixSigTime: row.appendixSigTime ?? row.appendix_sig_time ?? null
+  };
+  return window.isVisitor() ? cleanHeaderForVisitor(normalized) : normalized;
+}
+
+async function fetchProjectHeadersFromCloud() {
+  const prevHeaders = Array.isArray(window.projectHeadersCache) ? [...window.projectHeadersCache] : [];
+  if (!window.supabaseClient) {
+    loadProjectHeadersFromLocal();
+    return;
+  }
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('project_headers')
+      .select('*');
+
+    if (error) {
+      console.warn('project_headers 查詢警告:', error.message || error);
+      if (prevHeaders.length > 0) {
+        window.projectHeadersCache = prevHeaders;
+        renderProjectHeaderListUI();
+        renderAssetManagerActivitySelector();
         return;
       }
-      try {
-        const { data, error } = await window.supabaseClient
-          .from('project_headers')
-          .select('*')
-          .order('start', { ascending: true });
+      loadProjectHeadersFromLocal();
+      return;
+    }
 
-// 在 fetchProjectHeadersFromCloud() 成功取得 data 後：
-const rawHeaders = data || [];
-        window.projectHeadersCache = window.isVisitor() ? rawHeaders.map(cleanHeaderForVisitor) : rawHeaders;
-        localStorage.setItem('dome_project_headers_cache', JSON.stringify(window.projectHeadersCache));
+    const rawHeaders = Array.isArray(data) ? data : [];
+    const normalized = rawHeaders
+      .map(normalizeProjectHeader)
+      .filter(Boolean)
+      .sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
 
+    window.projectHeadersCache = normalized;
+    try {
+      localStorage.setItem('dome_project_headers_cache', JSON.stringify(normalized));
+    } catch (_) {}
 
-        // 每支手機各自維護自己目前選定的檔期，不與他人共用全域啟用鍵
-        const currentActive = localStorage.getItem('dome_active_header_id');
-        const hasChosen = localStorage.getItem('dome_active_header_chosen') === '1';
-        const isValidHeader = window.projectHeadersCache.some(h => h.id === currentActive);
+    const currentActive = localStorage.getItem('dome_active_header_id');
+    const hasChosen = localStorage.getItem('dome_active_header_chosen') === '1';
+    const isValidHeader = window.projectHeadersCache.some(h => h.id === currentActive);
 
-        if ((!currentActive && !hasChosen) || (currentActive && !isValidHeader)) {
-          if (window.projectHeadersCache.length > 0) {
-            localStorage.setItem('dome_active_header_id', window.projectHeadersCache[0].id);
-          } else {
-            localStorage.removeItem('dome_active_header_id');
-          }
-        }
-
-        renderProjectHeaderListUI();
-      } catch (err) {
-        loadProjectHeadersFromLocal();
+    if ((!currentActive && !hasChosen) || (currentActive && !isValidHeader)) {
+      if (window.projectHeadersCache.length > 0) {
+        localStorage.setItem('dome_active_header_id', window.projectHeadersCache[0].id);
+      } else {
+        localStorage.removeItem('dome_active_header_id');
       }
     }
+
+    renderProjectHeaderListUI();
+    renderAssetManagerActivitySelector();
+  } catch (err) {
+    console.warn('fetchProjectHeadersFromCloud 例外:', err);
+    if (prevHeaders.length > 0) {
+      window.projectHeadersCache = prevHeaders;
+      renderProjectHeaderListUI();
+      renderAssetManagerActivitySelector();
+      return;
+    }
+    loadProjectHeadersFromLocal();
+  }
+}
+
 
 
     function loadProjectHeadersFromLocal() {
@@ -3732,6 +3781,9 @@ await fetchProjectHeadersFromCloud();
   localStorage.removeItem('dome_project_headers_cache');
   localStorage.removeItem('dome_asset_tx_cache');
   applyVisitorModeGuard(false);
+  if (typeof fetchProjectHeadersFromCloud === 'function') {
+  fetchProjectHeadersFromCloud();
+}
   closeModal('loginModal');
   await fetchPinsFromCloud();
   await fetchProjectHeadersFromCloud();
@@ -4422,7 +4474,7 @@ if (imageSize > 1500000) {
       const startDisplay = formatDateToTwFullString(activeHeader.start || pinsToExport[0]?.rent_start_date);
       const endDisplay = formatDateToTwFullString(activeHeader.end || pinsToExport[0]?.rent_end_date);
       document.getElementById('modalRptDates').innerText = `${startDisplay} ~ ${endDisplay}`;
-      document.getElementById('modalRptCount').innerText = `${pinsToExport.length} 件`;
+      document.getElementById('modalRptCount').innerText = `${pinsToExport.length + shortageRows.length} 件`;
 
       const previewDiv = document.getElementById('appendix24PreviewList');
       if (previewDiv) {
@@ -4440,10 +4492,33 @@ if (imageSize > 1500000) {
             </div>
           `;
         }).join('');
-      }
 
-      openModal('appendix24Modal');
-      setTimeout(initAppendixSignaturePads, 100);
+          const shortagePreviewHtml = shortageRows.map((row, index) => {
+            const itemDetails = row.shortageItems.map(item =>
+              `${item.asset_name}：點交 ${item.checkInQty}，點退 ${item.currentQty}，短缺 ${item.shortageQty}`
+            ).join('；');
+
+            const card = document.createElement('div');
+            card.className = 'border border-rose-500/50 rounded-lg p-3 bg-rose-950/30';
+
+            const title = document.createElement('div');
+            title.className = 'font-bold text-rose-300 text-xs';
+            title.textContent = `${pinsToExport.length + index + 1}. 器材短缺：${row.pin_location}`;
+
+            const details = document.createElement('div');
+            details.className = 'text-slate-200 text-xs mt-2';
+            details.textContent = itemDetails;
+
+            card.appendChild(title);
+            card.appendChild(details);
+
+            return card.outerHTML;
+          }).join('');
+
+          previewDiv.innerHTML += shortagePreviewHtml;
+        }
+        openModal('appendix24Modal');
+        setTimeout(initAppendixSignaturePads, 100);
     };
 
     window.exportAllVenuePendingReport = function() {
