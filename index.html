@@ -4291,11 +4291,14 @@ if (imageSize > 1500000) {
           images: [...window.activeImages]
         };
 
-        const idx = window.pins.findIndex(p => p.id === pinId);
-        if (idx >= 0) window.pins[idx] = pinData;
-        else window.pins.push(pinData);
-
-        localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+        try {
+          localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+        } catch (cacheErr) {
+          try {
+            localStorage.removeItem('dome_pins_cache');
+          } catch (e) {}
+          console.warn('本機快取容量已滿，略過寫入 dome_pins_cache，直接同步雲端:', cacheErr);
+        }
 
         if (pinData.pin_type === 'asset' && Array.isArray(pinData.asset_list)) {
           const currentActiveActivity = document.getElementById('assetManagerActivitySelect')?.value || pinData.activity_name || '預設活動檔期';
