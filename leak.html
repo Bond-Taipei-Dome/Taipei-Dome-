@@ -922,7 +922,12 @@ function getUpperFloors(mapId) {
         const { data, error } = await window.supabaseClient.from('leak_points').select('*').order('id', { ascending: false });
         if (!error && Array.isArray(data)) {
           window.pins = data;
-          localStorage.setItem('dome_pins_cache', JSON.stringify(data));
+          try {
+            localStorage.setItem('dome_pins_cache', JSON.stringify(data));
+          } catch (cacheErr) {
+            try { localStorage.removeItem('dome_pins_cache'); } catch (e) {}
+            console.warn('本機快取已滿，略過寫入 dome_pins_cache:', cacheErr);
+          }
           updateCloudBadge(true);
           renderPins();
           updateDashboardStats();
@@ -1664,7 +1669,11 @@ document
         // 保留最原始的發現日期作為代表，或讓 damage_date 保持第一筆
         if (!pin.damage_date) pin.damage_date = today;
 
-        localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+        try {
+          localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+        } catch (cacheErr) {
+          try { localStorage.removeItem('dome_pins_cache'); } catch (e) {}
+        }
 
         if (window.supabaseClient) {
           const { error } = await window.supabaseClient
@@ -1865,14 +1874,17 @@ document
     window.handleSavePin = async (e) => {
       e.preventDefault();
         if (window.photoProcessingCount > 0) {
+        showToast('照片仍在處理中，請稍候再儲存', 'error');
+        return;
+      }
 
-    showToast(
-      '照片仍在處理中，請稍候再儲存',
-      'error'
-    );
+      const imageSize = JSON.stringify(window.activeImages || []).length;
+      if (imageSize > 1500000) {
+        showToast('照片總容量過大，請減少張數或重新拍攝後再試', 'error');
+        return;
+      }
 
-    return;
-  }
+
       const pinId = document.getElementById('formPinId').value || crypto.randomUUID();
       const existingPin = window.pins.find(p => p.id === pinId);
 
@@ -1914,7 +1926,12 @@ document
       if (idx >= 0) window.pins[idx] = pinData;
       else window.pins.push(pinData);
 
-      localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+      try {
+        localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+      } catch (cacheErr) {
+        try { localStorage.removeItem('dome_pins_cache'); } catch (e) {}
+        console.warn('本機快取已滿，略過寫入 dome_pins_cache，直接同步雲端:', cacheErr);
+      }
       
       if (window.supabaseClient) {
         try {
@@ -1953,7 +1970,11 @@ document
       if (confirmBtn) {
         confirmBtn.onclick = async () => {
           window.pins = window.pins.filter(p => p.id !== pinId);
-          localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+          try {
+            localStorage.setItem('dome_pins_cache', JSON.stringify(window.pins));
+          } catch (cacheErr) {
+            try { localStorage.removeItem('dome_pins_cache'); } catch (e) {}
+          }
 
           if (window.supabaseClient) {
             try {
